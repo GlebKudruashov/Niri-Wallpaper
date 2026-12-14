@@ -2110,6 +2110,22 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
         }
     }
 
+    // Задний фон для обзора Niri (Mod + O) через namespace "backdrop"
+    PanelWindow {
+        anchors { top: true; bottom: true; left: true; right: true }
+        WlrLayershell.layer: WlrLayer.Background
+        WlrLayershell.namespace: "backdrop"
+        exclusionMode: ExclusionMode.Ignore
+        color: "#14171d"
+
+        Image {
+            anchors.fill: parent
+            source: "file:///home/glebkudr/Pictures/wallpapers/Mecha2.webp"
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+        }
+    }
+
     // Экран блокировки Wayland
 
 

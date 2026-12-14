@@ -1,3 +1,4 @@
+spawn-at-startup "swaybg" "-m" "fill" "-i" "/home/glebkudr/Pictures/wallpapers/Mecha1.jpg"
 // https://niri-wm.github.io/niri/Configuration:-Introduction
 // https://niri-wm.github.io/niri/Configuration:-Input
 
@@ -133,7 +134,6 @@ window-rule {
 
 spawn-at-startup "waybar"
 spawn-at-startup "quickshell"
-spawn-at-startup "swaybg" "-i" "/home/glebkudr/Pictures/wallpapers/mecha.jpg" "-m" "fill"
 spawn-sh-at-startup "alacritty -e fish -c 'fastfetch; exec fish'"
 spawn-at-startup "zen-browser"
 spawn-at-startup "flatpak" "run" "md.obsidian.Obsidian"
@@ -455,4 +455,9 @@ binds {
     Mod+A hotkey-overlay-title="Tactical Dashboard" { spawn "quickshell" "ipc" "call" "shell" "toggleDashboard"; }
     Mod+X hotkey-overlay-title="Power Menu: wlogout" { spawn "wlogout"; }
     Mod+Shift+E { quit; }
+}
+
+layer-rule {
+    match namespace="^backdrop$"
+    place-within-backdrop true
 }
