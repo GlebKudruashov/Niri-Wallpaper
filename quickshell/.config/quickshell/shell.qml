@@ -420,7 +420,9 @@ ShellRoot {
                 border.color: root.playerExpanded ? "#708090" : (compactPlayerMouse.containsMouse ? "#708090" : "transparent")
                 border.width: 1
 
-                Behavior on height { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+                Behavior on height { NumberAnimation { duration: 560; easing.type: Easing.InOutCubic } }
+                Behavior on color { ColorAnimation { duration: 220 } }
+                Behavior on border.color { ColorAnimation { duration: 220 } }
 
                 MouseArea {
                     id: compactPlayerMouse
@@ -442,7 +444,9 @@ ShellRoot {
                     anchors.fill: parent
                     anchors.margins: 14
                     spacing: 14
-                    visible: !root.playerExpanded
+                    opacity: root.playerExpanded ? 0.0 : 1.0
+                    visible: opacity > 0.01
+                    Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.InOutQuad } }
 
                     ClippingRectangle {
                         width: 78; height: 78; radius: 12; color: "#161a22"
@@ -463,7 +467,11 @@ ShellRoot {
                     anchors.fill: parent
                     anchors.margins: 14
                     spacing: 8
-                    visible: root.playerExpanded
+                    opacity: root.playerExpanded ? 1.0 : 0.0
+                    visible: opacity > 0.01
+                    scale: root.playerExpanded ? 1.0 : 0.94
+                    Behavior on opacity { NumberAnimation { duration: 420; easing.type: Easing.InOutCubic } }
+                    Behavior on scale { NumberAnimation { duration: 520; easing.type: Easing.InOutCubic } }
 
                     ClippingRectangle {
                         Layout.alignment: Qt.AlignHCenter
