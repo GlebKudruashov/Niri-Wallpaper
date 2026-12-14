@@ -11,29 +11,50 @@ import Quickshell.Services.Mpris
 ShellRoot {
     id: root
     property bool locked: false
+    property bool dashboardOpen: false
     property bool unlocking: false
     property bool authError: false
     property string passwordText: ""
     property string statusText: "СИСТЕМА ЗАБЛОКИРОВАНА"
     property bool authenticating: false
+
+    // Интерактивные режимы карточек
+    property bool weatherExpanded: false
+    property bool playerExpanded: false
+
     property int cpuUsage: 0
     property string ramUsage: "0.0G"
     property string cpuTemp: "45°"
     property string weatherTemp: "--°"
-    property string weatherDesc: "Загрузка..."
+    property string weatherDesc: "Москва"
     property string weatherIcon: "☁"
+    property var weatherForecast: []
 
-    function getWeatherIcon(desc) {
-        let d = desc.toLowerCase()
-        if (d.includes("гроз")) return "  "
-        if (d.includes("снег") || d.includes("метел") || d.includes("снегопад") || d.includes("крупа")) return "  "
-        if (d.includes("ливень") || d.includes("сильный дождь")) return "  "
-        if (d.includes("дожд") || d.includes("морос")) return "  "
-        if (d.includes("туман") || d.includes("дымка") || d.includes("мгла")) return "  "
-        if (d.includes("переменн") || d.includes("малооблач")) return "  "
-        if (d.includes("облач") || d.includes("пасмурн")) return "  "
-        if (d.includes("ясн") || d.includes("солнеч")) return "  "
-        return "  "
+    function codeToIcon(code) {
+        if (code === 0) return "☀"
+        if (code <= 3) return "⛅"
+        if (code === 45 || code === 48) return "🌫"
+        if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "🌧"
+        if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "❄"
+        if (code >= 95) return "⛈"
+        return "☁"
+    }
+
+    function codeToDesc(code) {
+        if (code === 0) return "Ясно"
+        if (code <= 3) return "Облачно"
+        if (code === 45 || code === 48) return "Туман"
+        if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "Дождь"
+        if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "Снег"
+        if (code >= 95) return "Гроза"
+        return "Пасмурно"
+    }
+
+    function formatSec(s) {
+        if (!s || s < 0) return "00:00"
+        let m = Math.floor(s / 60)
+        let sec = Math.floor(s % 60)
+        return (m < 10 ? "0" + m : m) + ":" + (sec < 10 ? "0" + sec : sec)
     }
 
     Timer {
@@ -45,8 +66,12 @@ ShellRoot {
     IpcHandler {
         target: "shell"
         function lock() {
+            root.dashboardOpen = false; root.playerExpanded = false
             root.passwordText = ""; root.authError = false; root.unlocking = false
             root.statusText = "СИСТЕМА ЗАБЛОКИРОВАНА"; root.locked = true
+        }
+        function toggleDashboard() {
+            if (!root.locked) root.dashboardOpen = !root.dashboardOpen
         }
     }
 
@@ -80,39 +105,461 @@ ShellRoot {
         }
     }
 
-                Process {
-        id: coverDownloader
-        property string targetUrl: ""
-        command: ["curl", "-skL", coverDownloader.targetUrl, "-o", "/tmp/qs_cover.jpg"]
-        onExited: (code) => {
-            if (code === 0) root.coverPath = "file:///tmp/qs_cover.jpg?" + Date.now()
-        }
-    }
-
     Process {
         id: weatherProc
         command: ["python3", "/home/glebkudr/.config/quickshell/weather.py"]
         stdout: SplitParser {
             onRead: (data) => {
-                let parts = data.trim().split("|")
-                if (parts.length >= 2) {
-                    root.weatherTemp = parts[0]
-                    let code = parseInt(parts[1])
-                    if (code === 0) { root.weatherDesc = "Ясно"; root.weatherIcon = "☀" }
-                    else if (code <= 3) { root.weatherDesc = "Облачно"; root.weatherIcon = "⛅" }
-                    else if (code === 45 || code === 48) { root.weatherDesc = "Туман"; root.weatherIcon = "🌫" }
-                    else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) { root.weatherDesc = "Дождь"; root.weatherIcon = "🌧" }
-                    else if ((code >= 71 && code <= 77) || code === 85 || code === 86) { root.weatherDesc = "Снег"; root.weatherIcon = "❄" }
-                    else if (code >= 95) { root.weatherDesc = "Гроза"; root.weatherIcon = "⛈" }
-                    else { root.weatherDesc = "Пасмурно"; root.weatherIcon = "☁" }
+                try {
+                    let obj = JSON.parse(data.trim())
+                    root.weatherTemp = obj.temp
+                    root.weatherIcon = root.codeToIcon(obj.code)
+                    root.weatherDesc = root.codeToDesc(obj.code)
+                    root.weatherForecast = obj.forecast || []
+                } catch (e) {}
+            }
+        }
+    }
+
+    Timer { interval: 3000; running: root.locked || root.dashboardOpen; repeat: true; triggeredOnStart: true; onTriggered: sysMon.running = true }
+    Timer { interval: 1800000; running: true; repeat: true; triggeredOnStart: true; onTriggered: weatherProc.running = true }
+
+        // Компонент сверхплавной бегущей строки для длинных названий треков
+    component MarqueeText: Item {
+        id: mq
+        property string text: ""
+        property color color: "#eceff4"
+        property int fontSize: 13
+        property bool bold: true
+        property bool centerWhenShort: false
+        height: mqText.implicitHeight
+        clip: true
+
+        property bool needsScroll: mqText.implicitWidth > mq.width && mq.width > 0
+
+        Text {
+            id: mqText
+            text: mq.text
+            color: mq.color
+            font.family: "JetBrainsMono Nerd Font"
+            font.pixelSize: mq.fontSize
+            font.bold: mq.bold
+            x: mq.needsScroll ? 0 : (mq.centerWhenShort ? Math.max(0, (mq.width - implicitWidth) / 2) : 0)
+
+            SequentialAnimation on x {
+                running: mq.needsScroll && mq.visible
+                loops: Animation.Infinite
+                PauseAnimation { duration: 1800 }
+                NumberAnimation {
+                    to: -(mqText.implicitWidth - mq.width + 6)
+                    duration: Math.max(2600, (mqText.implicitWidth - mq.width) * 58)
+                    easing.type: Easing.InOutQuad
+                }
+                PauseAnimation { duration: 1600 }
+                NumberAnimation {
+                    to: 0
+                    duration: Math.max(2600, (mqText.implicitWidth - mq.width) * 58)
+                    easing.type: Easing.InOutQuad
                 }
             }
         }
     }
 
-    Timer { interval: 3000; running: root.locked; repeat: true; triggeredOnStart: true; onTriggered: sysMon.running = true }
-    Timer { interval: 1800000; running: true; repeat: true; triggeredOnStart: true; onTriggered: weatherProc.running = true }
+    // Общий интерактивный компонент HUD (используется и на экране блокировки, и в Дашборде Mod+A)
+    component TacticalHudGrid: RowLayout {
+        id: hudGrid
+        property bool isLockMode: true
+        spacing: 20
 
+        // 1. ЛЕВЫЙ БЛОК: Погода (клик -> прогноз на 7 дней) + Графики CPU/RAM/TEMP
+        Rectangle {
+            Layout.preferredWidth: 280
+            Layout.preferredHeight: 340
+            radius: 20
+            color: "#dd161a22"
+            border.color: root.weatherExpanded ? "#a9b7c6" : "#44708090"
+            border.width: 1
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 18
+                spacing: 12
+
+                // Кликабельная шапка погоды
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 56
+                    radius: 12
+                    color: weatherMouse.containsMouse ? "#252b37" : "transparent"
+
+                    MouseArea {
+                        id: weatherMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.weatherExpanded = !root.weatherExpanded
+                    }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 6
+                        anchors.rightMargin: 6
+                        spacing: 10
+                        Text { text: root.weatherIcon; color: "#a9b7c6"; font.pixelSize: 34 }
+                        Column {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            RowLayout {
+                                spacing: 8
+                                Text { text: root.weatherTemp; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 24; font.bold: true }
+                                Text { text: "Москва"; color: "#d8dee9"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 13 }
+                            }
+                            Text {
+                                text: root.weatherExpanded ? "Нажмите для графиков ▴" : (root.weatherDesc + " • 7 дней ▾")
+                                color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11
+                            }
+                        }
+                    }
+                }
+
+                Rectangle { Layout.fillWidth: true; height: 1; color: "#33708090" }
+
+                // Режим A: Прогноз на 7 дней вперёд
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 4
+                    visible: root.weatherExpanded
+
+                    Repeater {
+                        model: root.weatherForecast
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { Layout.preferredWidth: 72; text: modelData.day; color: "#d8dee9"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12; font.bold: index === 0 }
+                            Text { Layout.preferredWidth: 28; text: root.codeToIcon(modelData.code); font.pixelSize: 15 }
+                            Item { Layout.fillWidth: true }
+                            Text { text: modelData.max + "°"; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12; font.bold: true }
+                            Text { text: "/ " + modelData.min + "°"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 }
+                        }
+                    }
+                }
+
+                // Режим B: Столбцы CPU / RAM / TEMP
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 12
+                    visible: !root.weatherExpanded
+
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.fillHeight: true; radius: 12; color: "#1e232d"
+                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Math.max(24, parent.height * (root.cpuUsage / 100.0)); radius: 12; color: "#708090" }
+                        Text { anchors.top: parent.top; anchors.topMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: "CPU"; color: "#8892b0"; font.pixelSize: 10; font.bold: true }
+                        Text { anchors.bottom: parent.bottom; anchors.bottomMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: root.cpuUsage + "%"; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.fillHeight: true; radius: 12; color: "#1e232d"
+                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: parent.height * 0.45; radius: 12; color: "#8892b0" }
+                        Text { anchors.top: parent.top; anchors.topMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: "RAM"; color: "#8892b0"; font.pixelSize: 10; font.bold: true }
+                        Text { anchors.bottom: parent.bottom; anchors.bottomMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: root.ramUsage; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.fillHeight: true; radius: 12; color: "#1e232d"
+                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: parent.height * 0.55; radius: 12; color: "#a9b7c6" }
+                        Text { anchors.top: parent.top; anchors.topMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: "TEMP"; color: "#8892b0"; font.pixelSize: 10; font.bold: true }
+                        Text { anchors.bottom: parent.bottom; anchors.bottomMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: root.cpuTemp; color: "#14171d"; font.pixelSize: 12; font.bold: true }
+                    }
+                }
+            }
+        }
+
+        // 2. ЦЕНТРАЛЬНЫЙ БЛОК: Аватар Бэтмена + Пароль (в режиме блокировки) или Быстрый статус (в Дашборде)
+        Rectangle {
+            Layout.preferredWidth: 340
+            Layout.preferredHeight: 340
+            radius: 20
+            color: "#ee161a22"
+            border.color: root.unlocking ? "#a9b7c6" : "#66708090"
+            border.width: 1
+
+            ColumnLayout {
+                anchors.centerIn: parent
+                spacing: 14
+
+                Item {
+                    Layout.alignment: Qt.AlignHCenter
+                    width: 140; height: 140
+
+                    Rectangle {
+                        anchors.centerIn: parent; width: 128; height: 128; radius: 64
+                        color: "transparent"; border.color: "#eceff4"; border.width: 3
+                        scale: root.unlocking ? 1.45 : 1.0
+                        opacity: root.unlocking ? 0.0 : (root.authenticating ? 0.7 : 0.0)
+                        Behavior on scale { NumberAnimation { duration: 400; easing.type: Easing.OutExpo } }
+                        Behavior on opacity { NumberAnimation { duration: 350 } }
+                    }
+
+                    ClippingRectangle {
+                        anchors.centerIn: parent; width: 128; height: 128; radius: 64
+                        color: "#1e232d"
+                        border.color: root.unlocking ? "#ffffff" : (root.authError ? "#bf616a" : "#708090")
+                        border.width: root.unlocking ? 3 : 2
+                        Image { anchors.fill: parent; source: "file:///home/glebkudr/.config/quickshell/avatar.jpg"; fillMode: Image.PreserveAspectCrop }
+                    }
+                }
+
+                Column {
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: 4
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: "glebkudr@Honorbook"; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 15; font.bold: true }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: hudGrid.isLockMode ? root.statusText : "ТАКТИЧЕСКИЙ HUD // АКТИВЕН"
+                        color: root.authError ? "#bf616a" : (root.unlocking ? "#eceff4" : "#8892b0")
+                        font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; font.bold: true
+                    }
+                }
+
+                Rectangle {
+                    id: passBox
+                    visible: hudGrid.isLockMode
+                    Layout.alignment: Qt.AlignHCenter
+                    width: 260; height: 42; radius: 12
+                    color: "#1e232d"
+                    border.color: root.authError ? "#bf616a" : (root.unlocking ? "#eceff4" : (passInput.activeFocus ? "#a9b7c6" : "#44708090"))
+                    border.width: 1
+
+                    transform: Translate { id: shakeTx; x: 0 }
+                    SequentialAnimation {
+                        id: shakeAnim
+                        NumberAnimation { target: shakeTx; property: "x"; to: -10; duration: 45 }
+                        NumberAnimation { target: shakeTx; property: "x"; to: 10; duration: 45 }
+                        NumberAnimation { target: shakeTx; property: "x"; to: -7; duration: 45 }
+                        NumberAnimation { target: shakeTx; property: "x"; to: 7; duration: 45 }
+                        NumberAnimation { target: shakeTx; property: "x"; to: 0; duration: 45 }
+                    }
+                    Connections { target: root; function onAuthErrorChanged() { if (root.authError) shakeAnim.restart() } }
+
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 8
+                        TextInput {
+                            id: passInput
+                            Layout.fillWidth: true; color: "#ffffff"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 14
+                            echoMode: TextInput.Password; passwordCharacter: "•"; focus: hudGrid.isLockMode
+                            text: root.passwordText; onTextChanged: root.passwordText = text
+                            onAccepted: {
+                                if (!root.authenticating && text.length > 0) {
+                                    root.authenticating = true; root.authError = false; root.statusText = "ИДЕНТИФИКАЦИЯ..."; pam.start()
+                                }
+                            }
+                        }
+                        Rectangle {
+                            width: 28; height: 28; radius: 8; color: "#708090"
+                            Text { anchors.centerIn: parent; text: "❯"; color: "#ffffff"; font.bold: true }
+                            MouseArea { anchors.fill: parent; onClicked: passInput.accepted() }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    visible: !hudGrid.isLockMode
+                    Layout.alignment: Qt.AlignHCenter
+                    width: 160; height: 36; radius: 10
+                    color: closeDashMouse.containsMouse ? "#708090" : "#1e232d"
+                    border.color: "#44708090"; border.width: 1
+                    Text { anchors.centerIn: parent; text: "Скрыть HUD [Esc]"; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12 }
+                    MouseArea { id: closeDashMouse; anchors.fill: parent; hoverEnabled: true; onClicked: { root.dashboardOpen = false; root.playerExpanded = false } }
+                }
+            }
+        }
+
+        // 3. ПРАВЫЙ БЛОК: Плеер поднимается и занимает всю высоту правой карточки (280x340)
+        Rectangle {
+            id: playerCard
+            Layout.preferredWidth: 280
+            Layout.preferredHeight: 340
+            radius: 20
+            color: "#dd161a22"
+            border.color: root.playerExpanded ? "#a9b7c6" : "#44708090"
+            border.width: 1
+            clip: true
+            property var player: Mpris.players.values.length > 0 ? Mpris.players.values[0] : null
+
+            Timer {
+                interval: 400; running: (root.locked || root.dashboardOpen) && playerCard.player && playerCard.player.isPlaying; repeat: true
+                onTriggered: playerCard.player.positionChanged()
+            }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 18
+                spacing: 12
+                opacity: root.playerExpanded ? 0.0 : 1.0
+                Behavior on opacity { NumberAnimation { duration: 200 } }
+
+                Text { text: "УВЕДОМЛЕНИЯ"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; font.bold: true }
+
+                Rectangle {
+                    Layout.fillWidth: true; Layout.preferredHeight: 92; radius: 14; color: "#1e232d"
+                    Column {
+                        anchors.centerIn: parent; spacing: 4
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Honorbook // Niri"; color: "#d8dee9"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 12 }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Все системы в норме"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 }
+                    }
+                }
+
+                Item { Layout.fillHeight: true }
+            }
+
+            Rectangle {
+                id: risingPlayer
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 18
+                height: root.playerExpanded ? (parent.height - 36) : 112
+                radius: 16
+                color: compactPlayerMouse.containsMouse && !root.playerExpanded ? "#252b37" : "#1e232d"
+                border.color: root.playerExpanded ? "#708090" : (compactPlayerMouse.containsMouse ? "#708090" : "transparent")
+                border.width: 1
+
+                Behavior on height { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+
+                MouseArea {
+                    id: compactPlayerMouse
+                    anchors.fill: parent; enabled: !root.playerExpanded; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    onClicked: root.playerExpanded = true
+                }
+
+                Rectangle {
+                    z: 10; visible: root.playerExpanded
+                    anchors.top: parent.top; anchors.right: parent.right; anchors.margins: 10
+                    width: 28; height: 28; radius: 14
+                    color: closeP.containsMouse ? "#708090" : "#161a22"
+                    border.color: "#44708090"; border.width: 1
+                    Text { anchors.centerIn: parent; text: "✕"; color: "#eceff4"; font.pixelSize: 12; font.bold: true }
+                    MouseArea { id: closeP; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.playerExpanded = false }
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 14
+                    spacing: 14
+                    visible: !root.playerExpanded
+
+                    ClippingRectangle {
+                        width: 78; height: 78; radius: 12; color: "#161a22"
+                        border.color: "#44708090"; border.width: 1
+                        Text { anchors.centerIn: parent; text: "♫"; color: "#708090"; font.pixelSize: 28; visible: cCov.source == "" }
+                        Image { id: cCov; anchors.fill: parent; source: (playerCard.player && playerCard.player.trackArtUrl) ? playerCard.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop; cache: false; visible: source != "" }
+                    }
+
+                    Column {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        MarqueeText { width: parent.width; text: playerCard.player ? (playerCard.player.trackTitle || "Нет трека") : "Нет музыки"; color: "#eceff4"; fontSize: 13; bold: true; centerWhenShort: false }
+                        Text { width: parent.width; text: playerCard.player ? (playerCard.player.trackArtist || "Неизвестный автор") : "Нажмите для плеера"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; elide: Text.ElideRight }
+                    }
+                }
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 14
+                    spacing: 8
+                    visible: root.playerExpanded
+
+                    ClippingRectangle {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: 4
+                        width: 124; height: 124; radius: 14; color: "#161a22"
+                        border.color: "#66708090"; border.width: 1
+                        Text { anchors.centerIn: parent; text: "♫"; color: "#708090"; font.pixelSize: 36; visible: bCov.source == "" }
+                        Image { id: bCov; anchors.fill: parent; source: (playerCard.player && playerCard.player.trackArtUrl) ? playerCard.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop; cache: false; visible: source != "" }
+                    }
+
+                    Column {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        MarqueeText { width: parent.width; text: playerCard.player ? (playerCard.player.trackTitle || "Нет трека") : "Нет музыки"; color: "#eceff4"; fontSize: 13; bold: true; centerWhenShort: true }
+                        Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: playerCard.player ? (playerCard.player.trackArtist || "") : ""; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; elide: Text.ElideRight }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 3
+
+                        Rectangle {
+                            id: cardSeekBar
+                            Layout.fillWidth: true
+                            height: 6; radius: 3; color: "#14171d"
+                            property real progress: (playerCard.player && playerCard.player.length > 0) ? Math.min(1.0, Math.max(0.0, playerCard.player.position / playerCard.player.length)) : 0
+
+                            Rectangle { width: cardSeekBar.width * cardSeekBar.progress; height: parent.height; radius: 3; color: "#a9b7c6" }
+                            Rectangle {
+                                x: Math.max(0, Math.min(cardSeekBar.width - width, cardSeekBar.width * cardSeekBar.progress - width / 2))
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 12; height: 12; radius: 6; color: "#ffffff"
+                            }
+                            MouseArea {
+                                anchors.fill: parent; anchors.topMargin: -8; anchors.bottomMargin: -8
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: (mouse) => {
+                                    if (playerCard.player && playerCard.player.length > 0) {
+                                        let sec = Math.floor(Math.max(0, Math.min(1, mouse.x / cardSeekBar.width)) * playerCard.player.length)
+                                        Quickshell.execDetached(["playerctl", "position", sec.toString()])
+                                        playerCard.player.position = sec
+                                    }
+                                }
+                                onPositionChanged: (mouse) => {
+                                    if (pressed && playerCard.player && playerCard.player.length > 0) {
+                                        let sec = Math.floor(Math.max(0, Math.min(1, mouse.x / cardSeekBar.width)) * playerCard.player.length)
+                                        Quickshell.execDetached(["playerctl", "position", sec.toString()])
+                                        playerCard.player.position = sec
+                                    }
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { text: playerCard.player ? root.formatSec(playerCard.player.position) : "00:00"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10 }
+                            Item { Layout.fillWidth: true }
+                            Text { text: playerCard.player ? root.formatSec(playerCard.player.length) : "00:00"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10 }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: 24
+                        Text { text: "⏮"; color: "#eceff4"; font.pixelSize: 18; MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (playerCard.player) playerCard.player.previous() } }
+                        Rectangle {
+                            width: 36; height: 36; radius: 18; color: "#708090"
+                            Text { anchors.centerIn: parent; text: (playerCard.player && playerCard.player.isPlaying) ? "⏸" : "▶"; color: "#ffffff"; font.pixelSize: 16 }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (playerCard.player) playerCard.player.togglePlaying() }
+                        }
+                        Text { text: "⏭"; color: "#eceff4"; font.pixelSize: 18; MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (playerCard.player) playerCard.player.next() } }
+                    }
+                }
+            }
+        }
+    }
+
+    // Оверлей Дашборда
+    PanelWindow {
+        visible: root.dashboardOpen && !root.locked
+        anchors { top: true; bottom: true; left: true; right: true }
+        color: "#880e1116"
+        focusable: true
+
+        Keys.onEscapePressed: { root.dashboardOpen = false; root.playerExpanded = false }
+        MouseArea { anchors.fill: parent; onClicked: { root.dashboardOpen = false; root.playerExpanded = false } }
+
+        Item {
+            anchors.centerIn: parent
+            width: 940; height: 340
+            TacticalHudGrid { id: dashGrid; anchors.fill: parent; isLockMode: false;  }
+            
+        }
+    }
+
+    // Экран блокировки Wayland
     WlSessionLock {
         id: sessionLock
         locked: root.locked
@@ -127,359 +574,28 @@ ShellRoot {
                 opacity: (shown && !root.unlocking) ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: 360; easing.type: Easing.InOutQuad } }
 
-                Image {
-                    id: bgImg
-                    anchors.fill: parent
-                    source: "file:///home/glebkudr/Pictures/wallpapers/mecha.jpg"
-                    fillMode: Image.PreserveAspectCrop
-                    visible: false
-                }
-                MultiEffect {
-                    anchors.fill: bgImg
-                    source: bgImg
-                    blurEnabled: true
-                    blurMax: 48
-                    blur: 0.85
-                    brightness: -0.25
-                }
+                Image { id: bgImg; anchors.fill: parent; source: "file:///home/glebkudr/Pictures/wallpapers/mecha.jpg"; fillMode: Image.PreserveAspectCrop; visible: false }
+                MultiEffect { anchors.fill: bgImg; source: bgImg; blurEnabled: true; blurMax: 48; blur: 0.85; brightness: -0.25 }
 
                 Column {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.top: parent.top
-                    anchors.topMargin: 54
-                    spacing: 4
-
+                    anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top; anchors.topMargin: 54; spacing: 4
                     Text {
-                        id: bigClock
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        color: "#eceff4"
-                        font.family: "JetBrainsMono Nerd Font"
-                        font.pixelSize: 68
-                        font.bold: true
+                        id: bigClock; anchors.horizontalCenter: parent.horizontalCenter; color: "#eceff4"
+                        font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 68; font.bold: true
                         text: Qt.formatTime(new Date(), "HH:mm")
                         Timer { interval: 1000; running: true; repeat: true; onTriggered: bigClock.text = Qt.formatTime(new Date(), "HH:mm") }
                     }
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        color: "#8892b0"
-                        font.family: "JetBrainsMono Nerd Font"
-                        font.pixelSize: 13
-                        text: Qt.formatDate(new Date(), "dddd, d MMMM").toUpperCase()
-                    }
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 13; text: Qt.formatDate(new Date(), "dddd, d MMMM").toUpperCase() }
                 }
 
-                RowLayout {
-                    id: cardsRow
+                TacticalHudGrid {
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: 40
-                    spacing: 20
+                    isLockMode: true
                     scale: root.unlocking ? 0.82 : (lockRootRect.shown ? 1.0 : 0.90)
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: root.unlocking ? 380 : 340
-                            easing.type: root.unlocking ? Easing.InBack : Easing.OutBack
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.preferredWidth: 270
-                        Layout.preferredHeight: 330
-                        radius: 20
-                        color: "#cc161a22"
-                        border.color: "#44708090"
-                        border.width: 1
-
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 20
-                            spacing: 14
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 12
-                                Text {
-                                    text: root.weatherIcon
-                                    color: "#a9b7c6"
-                                    font.family: "JetBrainsMono Nerd Font"
-                                    font.pixelSize: 36
-                                }
-                                Column {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    RowLayout {
-                                        spacing: 8
-                                        Text { text: root.weatherTemp; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 26; font.bold: true }
-                                        Text { text: "Москва"; color: "#d8dee9"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 13 }
-                                    }
-                                    Text { text: root.weatherDesc; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true }
-                                }
-                            }
-
-                            Rectangle { Layout.fillWidth: true; height: 1; color: "#33708090" }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                spacing: 12
-
-                                Rectangle {
-                                    Layout.fillWidth: true; Layout.fillHeight: true; radius: 12; color: "#1e232d"
-                                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Math.max(24, parent.height * (root.cpuUsage / 100.0)); radius: 12; color: "#708090" }
-                                    Text { anchors.top: parent.top; anchors.topMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: "CPU"; color: "#8892b0"; font.pixelSize: 10; font.bold: true }
-                                    Text { anchors.bottom: parent.bottom; anchors.bottomMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: root.cpuUsage + "%"; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
-                                }
-
-                                Rectangle {
-                                    Layout.fillWidth: true; Layout.fillHeight: true; radius: 12; color: "#1e232d"
-                                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: parent.height * 0.45; radius: 12; color: "#8892b0" }
-                                    Text { anchors.top: parent.top; anchors.topMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: "RAM"; color: "#8892b0"; font.pixelSize: 10; font.bold: true }
-                                    Text { anchors.bottom: parent.bottom; anchors.bottomMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: root.ramUsage; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
-                                }
-
-                                Rectangle {
-                                    Layout.fillWidth: true; Layout.fillHeight: true; radius: 12; color: "#1e232d"
-                                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: parent.height * 0.55; radius: 12; color: "#a9b7c6" }
-                                    Text { anchors.top: parent.top; anchors.topMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: "TEMP"; color: "#8892b0"; font.pixelSize: 10; font.bold: true }
-                                    Text { anchors.bottom: parent.bottom; anchors.bottomMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: root.cpuTemp; color: "#14171d"; font.pixelSize: 12; font.bold: true }
-                                }
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.preferredWidth: 340
-                        Layout.preferredHeight: 330
-                        radius: 20
-                        color: "#dd161a22"
-                        border.color: root.unlocking ? "#a9b7c6" : "#66708090"
-                        border.width: 1
-
-                        ColumnLayout {
-                            anchors.centerIn: parent
-                            spacing: 14
-
-                            Item {
-                                Layout.alignment: Qt.AlignHCenter
-                                width: 140; height: 140
-
-                                Rectangle {
-                                    anchors.centerIn: parent
-                                    width: 128; height: 128; radius: 64
-                                    color: "transparent"
-                                    border.color: "#eceff4"
-                                    border.width: 3
-                                    scale: root.unlocking ? 1.45 : 1.0
-                                    opacity: root.unlocking ? 0.0 : (root.authenticating ? 0.7 : 0.0)
-                                    Behavior on scale { NumberAnimation { duration: 400; easing.type: Easing.OutExpo } }
-                                    Behavior on opacity { NumberAnimation { duration: 350 } }
-                                }
-
-                                ClippingRectangle {
-                                    anchors.centerIn: parent
-                                    width: 128; height: 128
-                                    radius: 64
-                                    color: "#1e232d"
-                                    border.color: root.unlocking ? "#ffffff" : (root.authError ? "#bf616a" : "#708090")
-                                    border.width: root.unlocking ? 3 : 2
-                                    Behavior on border.color { ColorAnimation { duration: 200 } }
-
-                                    Image {
-                                        anchors.fill: parent
-                                        source: "file:///home/glebkudr/.config/quickshell/avatar.jpg"
-                                        fillMode: Image.PreserveAspectCrop
-                                    }
-                                }
-                            }
-
-                            Column {
-                                Layout.alignment: Qt.AlignHCenter
-                                spacing: 4
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "glebkudr"
-                                    color: "#eceff4"
-                                    font.family: "JetBrainsMono Nerd Font"
-                                    font.pixelSize: 15
-                                    font.bold: true
-                                }
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: root.statusText
-                                    color: root.authError ? "#bf616a" : (root.unlocking ? "#eceff4" : "#8892b0")
-                                    font.family: "JetBrainsMono Nerd Font"
-                                    font.pixelSize: 11
-                                    font.bold: true
-                                }
-                            }
-
-                            Rectangle {
-                                id: passBox
-                                Layout.alignment: Qt.AlignHCenter
-                                width: 260; height: 42
-                                radius: 12
-                                color: "#1e232d"
-                                border.color: root.authError ? "#bf616a" : (root.unlocking ? "#eceff4" : (passInput.activeFocus ? "#a9b7c6" : "#44708090"))
-                                border.width: 1
-
-                                transform: Translate { id: shakeTx; x: 0 }
-                                SequentialAnimation {
-                                    id: shakeAnim
-                                    NumberAnimation { target: shakeTx; property: "x"; to: -10; duration: 45 }
-                                    NumberAnimation { target: shakeTx; property: "x"; to: 10; duration: 45 }
-                                    NumberAnimation { target: shakeTx; property: "x"; to: -7; duration: 45 }
-                                    NumberAnimation { target: shakeTx; property: "x"; to: 7; duration: 45 }
-                                    NumberAnimation { target: shakeTx; property: "x"; to: 0; duration: 45 }
-                                }
-
-                                Connections {
-                                    target: root
-                                    function onAuthErrorChanged() {
-                                        if (root.authError) shakeAnim.restart()
-                                    }
-                                }
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 12
-                                    anchors.rightMargin: 8
-
-                                    TextInput {
-                                        id: passInput
-                                        Layout.fillWidth: true
-                                        color: "#ffffff"
-                                        font.family: "JetBrainsMono Nerd Font"
-                                        font.pixelSize: 14
-                                        echoMode: TextInput.Password
-                                        passwordCharacter: "•"
-                                        focus: true
-                                        text: root.passwordText
-                                        onTextChanged: root.passwordText = text
-                                        onAccepted: {
-                                            if (!root.authenticating && text.length > 0) {
-                                                root.authenticating = true
-                                                root.authError = false
-                                                root.statusText = "ИДЕНТИФИКАЦИЯ..."
-                                                pam.start()
-                                            }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        width: 28; height: 28; radius: 8
-                                        color: "#708090"
-                                        Text { anchors.centerIn: parent; text: "❯"; color: "#ffffff"; font.bold: true }
-                                        MouseArea { anchors.fill: parent; onClicked: passInput.accepted() }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.preferredWidth: 270
-                        Layout.preferredHeight: 330
-                        radius: 20
-                        color: "#cc161a22"
-                        border.color: "#44708090"
-                        border.width: 1
-
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 20
-                            spacing: 14
-
-                            Text { text: "УВЕДОМЛЕНИЯ"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; font.bold: true }
-
-                            Rectangle {
-                                Layout.fillWidth: true; Layout.preferredHeight: 85; radius: 12; color: "#1e232d"
-                                Column {
-                                    anchors.centerIn: parent; spacing: 4
-                                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Honorbook // Niri"; color: "#d8dee9"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 12 }
-                                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Система защищена"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 }
-                                }
-                            }
-
-                            Item { Layout.fillHeight: true }
-
-                            Rectangle {
-                                id: playerCard
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 116
-                                radius: 14
-                                color: "#1e232d"
-                                property var player: Mpris.players.values.length > 0 ? Mpris.players.values[0] : null
-
-                                ColumnLayout {
-                                    anchors.fill: parent
-                                    anchors.margins: 10
-                                    spacing: 8
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 10
-
-                                        ClippingRectangle {
-                                            width: 54; height: 54
-                                            radius: 10
-                                            color: "#161a22"
-                                            border.color: "#44708090"
-                                            border.width: 1
-
-                                            Text {
-                                                anchors.centerIn: parent
-                                                text: "♫"
-                                                color: "#708090"
-                                                font.pixelSize: 22
-                                                visible: coverImg.status !== Image.Ready
-                                            }
-
-                                            Image {
-                                                id: coverImg
-                                                anchors.fill: parent
-                                                source: (playerCard.player && playerCard.player.trackArtUrl) ? playerCard.player.trackArtUrl : ""
-                                                fillMode: Image.PreserveAspectCrop
-                                                cache: false
-                                                visible: status === Image.Ready
-                                            }
-                                        }
-
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 3
-                                            Text {
-                                                Layout.fillWidth: true
-                                                text: playerCard.player ? (playerCard.player.trackTitle || "Нет трека") : "Плеер не активен"
-                                                color: "#eceff4"
-                                                font.family: "JetBrainsMono Nerd Font"
-                                                font.bold: true
-                                                font.pixelSize: 12
-                                                elide: Text.ElideRight
-                                            }
-                                            Text {
-                                                Layout.fillWidth: true
-                                                text: playerCard.player ? (playerCard.player.trackArtist || "Неизвестный автор") : "Включите музыку"
-                                                color: "#8892b0"
-                                                font.family: "JetBrainsMono Nerd Font"
-                                                font.pixelSize: 11
-                                                elide: Text.ElideRight
-                                            }
-                                        }
-                                    }
-
-                                    RowLayout {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        spacing: 24
-                                        Text { text: "⏮"; color: "#d8dee9"; font.pixelSize: 16; MouseArea { anchors.fill: parent; onClicked: if (playerCard.player) playerCard.player.previous() } }
-                                        Text { text: (playerCard.player && playerCard.player.isPlaying) ? "⏸" : "▶"; color: "#ffffff"; font.pixelSize: 18; MouseArea { anchors.fill: parent; onClicked: if (playerCard.player) playerCard.player.togglePlaying() } }
-                                        Text { text: "⏭"; color: "#d8dee9"; font.pixelSize: 16; MouseArea { anchors.fill: parent; onClicked: if (playerCard.player) playerCard.player.next() } }
-                                    }
-                                }
-                            }
-                            }
-                        }
-                    }
+                    Behavior on scale { NumberAnimation { duration: 380; easing.type: Easing.InBack } }
                 }
             }
         }
     }
-
+}

@@ -452,6 +452,7 @@ binds {
 
     Ctrl+Shift+S { screenshot; } 
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; } 
+    Mod+A hotkey-overlay-title="Tactical Dashboard" { spawn "quickshell" "ipc" "call" "shell" "toggleDashboard"; }
     Mod+X hotkey-overlay-title="Power Menu: wlogout" { spawn "wlogout"; }
     Mod+Shift+E { quit; }
 }
