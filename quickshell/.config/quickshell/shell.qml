@@ -16,7 +16,88 @@ ShellRoot {
     property bool wifiOpen: false
     property bool audioOpen: false
     property bool batteryOpen: false
-    property bool anyPopoverOpen: root.wifiOpen || root.audioOpen || root.batteryOpen || root.calendarOpen
+    property bool btOpen: false
+    property bool worldClockOpen: false
+    property double lastWcToggleMs: 0
+    property var worldCities: []
+
+    function updateWorldClocks() {
+        let zones = [
+            { name: "Москва", country: "Россия", offset: 3 },
+            { name: "Астана", country: "Казахстан", offset: 5 },
+            { name: "Турин", country: "Италия", offset: 1 },
+            { name: "Вашингтон", country: "США", offset: -5 },
+            { name: "Париж", country: "Франция", offset: 1 }
+        ]
+        let now = new Date()
+        let utcMs = now.getTime() + (now.getTimezoneOffset() * 60000)
+        let res = []
+        for (let i = 0; i < zones.length; i++) {
+            let d = new Date(utcMs + zones[i].offset * 3600000)
+            let h = d.getHours()
+            let m = d.getMinutes()
+            let s = d.getSeconds()
+            let hh = (h < 10 ? "0" : "") + h
+            let mm = (m < 10 ? "0" : "") + m
+            res.push({
+                city: zones[i].name,
+                country: zones[i].country,
+                timeStr: hh + ":" + mm,
+                hAngle: ((h % 12) + m / 60.0) * 30.0,
+                mAngle: (m + s / 60.0) * 6.0,
+                sAngle: s * 6.0
+            })
+        }
+        root.worldCities = res
+    }
+
+    Timer {
+        interval: 1000
+        running: root.worldClockOpen
+        repeat: true
+        onTriggered: root.updateWorldClocks()
+    }
+    property bool btPowered: true
+    property bool btBusy: false
+    property string btStatus: ""
+    ListModel { id: btList }
+
+    Process {
+        id: btScanProc
+        command: ["/home/glebkudr/.config/quickshell/bt_scan.sh"]
+        onExited: root.btBusy = false
+        stdout: SplitParser {
+            onRead: (data) => {
+                let parts = data.trim().split("|")
+                if (parts[0] === "POWER") {
+                    root.btPowered = (parts[1] === "1")
+                    if (!root.btPowered) root.btStatus = "Адаптер выключен"
+                } else if (parts[0] === "DEV" && parts.length >= 5) {
+                    btList.append({
+                        mac: parts[1],
+                        devName: parts[2],
+                        connected: parts[3] === "1",
+                        paired: parts[4] === "1",
+                        bat: (parts.length >= 6) ? parts[5] : "",
+                        iconChar: (parts.length >= 7 && parts[6] !== "") ? parts[6] : "📶"
+                    })
+                }
+            }
+        }
+    }
+
+    Process {
+        id: btActionProc
+        property var cmdArgs: ["echo"]
+        command: cmdArgs
+        onExited: (code) => {
+            root.btBusy = false
+            root.btStatus = (code === 0) ? "✓ Готово" : "✕ Не удалось"
+            btList.clear()
+            btScanProc.running = true
+        }
+    }
+    property bool anyPopoverOpen: root.wifiOpen || root.audioOpen || root.batteryOpen || root.calendarOpen || root.btOpen || root.worldClockOpen
 
     Timer {
         id: popoverAutoCloseTimer
@@ -28,6 +109,7 @@ ShellRoot {
             root.audioOpen = false
             root.batteryOpen = false
             root.calendarOpen = false
+            root.btOpen = false
             root.selectedDateKey = ""
         }
     }
@@ -302,9 +384,30 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
 
         IpcHandler {
         target: "shell"
+        function toggleWorldClock() {
+            let nowMs = Date.now()
+            if (nowMs - root.lastWcToggleMs < 350) return
+            root.lastWcToggleMs = nowMs
+
+            if (!root.locked) {
+                root.dashboardOpen = false; root.wifiOpen = false; root.audioOpen = false; root.batteryOpen = false; root.calendarOpen = false; root.btOpen = false
+                root.worldClockOpen = !root.worldClockOpen
+                if (root.worldClockOpen) root.updateWorldClocks()
+            }
+        }
+        function toggleBluetooth() {
+            if (!root.locked) {
+                root.dashboardOpen = false; root.wifiOpen = false; root.audioOpen = false; root.batteryOpen = false; root.calendarOpen = false
+                root.btOpen = !root.btOpen
+                if (root.btOpen) {
+                    root.btBusy = true; root.btStatus = "Поиск устройств..."
+                    btList.clear(); btScanProc.running = true
+                }
+            }
+        }
         function toggleCalendar() {
             if (!root.locked) {
-                root.dashboardOpen = false; root.wifiOpen = false; root.audioOpen = false; root.batteryOpen = false
+                root.dashboardOpen = false; root.wifiOpen = false; root.audioOpen = false; root.batteryOpen = false; root.btOpen = false; root.worldClockOpen = false
                 root.calendarOpen = !root.calendarOpen
                 if (root.calendarOpen) {
                     let n = new Date()
@@ -326,7 +429,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
         }
         function toggleWifi() {
             if (!root.locked) {
-                root.dashboardOpen = false; root.audioOpen = false; root.batteryOpen = false; root.calendarOpen = false
+                root.dashboardOpen = false; root.audioOpen = false; root.batteryOpen = false; root.calendarOpen = false; root.btOpen = false; root.worldClockOpen = false
                 root.wifiOpen = !root.wifiOpen
                 if (root.wifiOpen) {
                     root.wifiTargetSsid = ""; root.wifiStatus = "Поиск сетей..."
@@ -336,14 +439,14 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
         }
         function toggleAudio() {
             if (!root.locked) {
-                root.dashboardOpen = false; root.wifiOpen = false; root.batteryOpen = false; root.calendarOpen = false
+                root.dashboardOpen = false; root.wifiOpen = false; root.batteryOpen = false; root.calendarOpen = false; root.btOpen = false; root.worldClockOpen = false
                 root.audioOpen = !root.audioOpen
                 if (root.audioOpen) audioGetProc.running = true
             }
         }
         function toggleBattery() {
             if (!root.locked) {
-                root.dashboardOpen = false; root.wifiOpen = false; root.audioOpen = false; root.calendarOpen = false
+                root.dashboardOpen = false; root.wifiOpen = false; root.audioOpen = false; root.calendarOpen = false; root.btOpen = false; root.worldClockOpen = false
                 root.batteryOpen = !root.batteryOpen
                 if (root.batteryOpen) batInfoProc.running = true
             }
@@ -1613,7 +1716,388 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
         }
     }
 
+    // Выпадающее меню Bluetooth (плавный выезд + скан + подключение + автозакрытие 15 сек)
+    PanelWindow {
+        id: btWin
+        visible: root.btOpen || btCard.opacity > 0.01
+        anchors { top: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        margins { top: 38; right: 16 }
+        implicitWidth: 350
+        implicitHeight: 410
+        color: "transparent"
+        focusable: root.btOpen
+
+        Keys.onEscapePressed: root.btOpen = false
+
+        Rectangle {
+            id: btCard
+            HoverHandler { onPointChanged: root.resetPopoverTimer() }
+            TapHandler { onTapped: root.resetPopoverTimer() }
+            anchors.left: parent.left; anchors.right: parent.right
+            height: 396
+            y: root.btOpen ? 0 : -24
+            opacity: root.btOpen ? 1.0 : 0.0
+            scale: root.btOpen ? 1.0 : 0.96
+            radius: 20
+            color: "#f4161a22"
+            border.color: root.btBusy ? "#eceff4" : "#708090"
+            border.width: 1
+            clip: true
+
+            Behavior on y { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
+            Behavior on border.color { ColorAnimation { duration: 250 } }
+
+            // Бегущая полоса сканера при поиске или подключении устройства
+            Rectangle {
+                visible: root.btBusy
+                height: 3; width: 120; radius: 1.5
+                anchors.top: parent.top
+                color: "#eceff4"
+                SequentialAnimation on x {
+                    running: root.btBusy
+                    loops: Animation.Infinite
+                    NumberAnimation { from: -120; to: 350; duration: 750; easing.type: Easing.InOutQuad }
+                }
+            }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 18
+                spacing: 12
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    Text { text: "BLUETOOTH"; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
+
+                    // Тумблер питания Bluetooth (ВКЛ / ВЫКЛ)
+                    Rectangle {
+                        width: 54; height: 26; radius: 13
+                        color: root.btPowered ? "#eceff4" : "#1e232d"
+                        border.color: "#708090"; border.width: 1
+                        Behavior on color { ColorAnimation { duration: 200 } }
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.btPowered ? "ВКЛ" : "ВЫКЛ"
+                            color: root.btPowered ? "#14171d" : "#8892b0"
+                            font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 11
+                        }
+                        MouseArea {
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.resetPopoverTimer()
+                                root.btBusy = true
+                                if (root.btPowered) {
+                                    root.btStatus = "Выключение..."
+                                    btActionProc.cmdArgs = ["bluetoothctl", "power", "off"]
+                                } else {
+                                    root.btStatus = "Включение..."
+                                    btActionProc.cmdArgs = ["sh", "-c", "rfkill unblock bluetooth && bluetoothctl power on"]
+                                }
+                                btActionProc.running = true
+                            }
+                        }
+                    }
+
+                    // Кнопка повторного сканирования ↻
+                    Text {
+                        visible: root.btPowered
+                        text: "↻"
+                        color: btScanM.containsMouse ? "#ffffff" : "#a9b7c6"
+                        font.pixelSize: 19
+                        MouseArea {
+                            id: btScanM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.resetPopoverTimer()
+                                root.btBusy = true; root.btStatus = "Сканирование..."
+                                btList.clear(); btScanProc.running = true
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: "✕"
+                        color: closeBtM.containsMouse ? "#ffffff" : "#a9b7c6"
+                        font.pixelSize: 16
+                        MouseArea { id: closeBtM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.btOpen = false }
+                    }
+                }
+
+                // Список Bluetooth-устройств
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    spacing: 8
+                    model: btList
+
+                    delegate: Rectangle {
+                        width: ListView.view.width
+                        height: 48
+                        radius: 12
+                        color: model.connected ? "#28303d" : (btDevM.containsMouse ? "#242a37" : "#1e232d")
+                        border.color: model.connected ? "#eceff4" : (btDevM.containsMouse ? "#708090" : "transparent")
+                        border.width: 1
+                        Behavior on color { ColorAnimation { duration: 160 } }
+                        Behavior on border.color { ColorAnimation { duration: 160 } }
+
+                        MouseArea {
+                            id: btDevM
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.resetPopoverTimer()
+                                if (root.btBusy) return
+                                root.btBusy = true
+                                if (model.connected) {
+                                    root.btStatus = "Отключение " + model.devName + "..."
+                                    btActionProc.cmdArgs = ["bluetoothctl", "disconnect", model.mac]
+                                } else {
+                                    root.btStatus = "Подключение к " + model.devName + "..."
+                                    btActionProc.cmdArgs = ["sh", "-c", "bluetoothctl trust " + model.mac + " >/dev/null 2>&1; bluetoothctl connect " + model.mac]
+                                }
+                                btActionProc.running = true
+                            }
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 10; spacing: 8
+
+                            // Умная иконка устройства (наушники, колонка, мышь, клавиатура, геймпад)
+                            Text {
+                                text: model.iconChar
+                                color: model.connected ? "#eceff4" : "#8892b0"
+                                font.pixelSize: 15
+                            }
+
+                            // Название устройства и статус подключения
+                            Column {
+                                Layout.fillWidth: true
+                                spacing: 1
+                                Text {
+                                    width: parent.width
+                                    text: model.devName
+                                    color: "#eceff4"
+                                    font.family: "JetBrainsMono Nerd Font"
+                                    font.pixelSize: 13
+                                    font.bold: model.connected
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    text: model.connected ? "Подключено" : (model.paired ? "Сохранено" : "Доступно")
+                                    color: model.connected ? "#a3be8c" : "#8892b0"
+                                    font.family: "JetBrainsMono Nerd Font"
+                                    font.pixelSize: 10
+                                }
+                            }
+
+                            // Процент заряда батареи наушников/мыши (если устройство передаёт заряд)
+                            Rectangle {
+                                visible: model.bat !== ""
+                                width: 48; height: 22; radius: 7
+                                color: "#14171d"
+                                border.color: "#44708090"; border.width: 1
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "🔋" + model.bat + "%"
+                                    color: "#eceff4"
+                                    font.family: "JetBrainsMono Nerd Font"
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                }
+                            }
+
+                            // Кнопка «Забыть устройство» для сопряжённых гаджетов
+                            Rectangle {
+                                visible: model.paired
+                                width: 26; height: 26; radius: 8
+                                color: forgetBtM.containsMouse ? "#bf616a" : "#14171d"
+                                Behavior on color { ColorAnimation { duration: 150 } }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "🗑"
+                                    color: "#eceff4"
+                                    font.pixelSize: 11
+                                }
+                                MouseArea {
+                                    id: forgetBtM
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.resetPopoverTimer()
+                                        if (root.btBusy) return
+                                        root.btBusy = true
+                                        root.btStatus = "Удаление " + model.devName + "..."
+                                        btActionProc.cmdArgs = ["bluetoothctl", "remove", model.mac]
+                                        btActionProc.running = true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Статусная строка
+                Text {
+                    visible: root.btStatus !== ""
+                    text: root.btStatus
+                    color: root.btStatus.startsWith("✓") ? "#eceff4" : (root.btStatus.startsWith("✕") ? "#bf616a" : "#a9b7c6")
+                    font.family: "JetBrainsMono Nerd Font"
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+            }
+        }
+    }
+
+            // Выпадающий виджет мирового времени 5x2 (10 городов с живыми циферблатами)
+    PanelWindow {
+        id: wcWin
+        visible: false
+        anchors { top: true }
+        exclusionMode: ExclusionMode.Ignore
+        margins { top: 38 }
+        implicitWidth: 700
+        implicitHeight: 260
+        color: "transparent"
+        focusable: root.worldClockOpen
+
+        Keys.onEscapePressed: root.worldClockOpen = false
+
+        Connections {
+            target: root
+            function onWorldClockOpenChanged() {
+                if (root.worldClockOpen) wcWin.visible = true
+            }
+        }
+
+        Rectangle {
+            id: wcCard
+            HoverHandler { onPointChanged: root.resetPopoverTimer() }
+            TapHandler { onTapped: root.resetPopoverTimer() }
+            anchors.left: parent.left; anchors.right: parent.right
+            height: 245
+            y: root.worldClockOpen ? 0 : -16
+            opacity: root.worldClockOpen ? 1.0 : 0.0
+            onOpacityChanged: {
+                if (opacity <= 0.01 && !root.worldClockOpen) wcWin.visible = false
+            }
+            radius: 20
+            color: "#f4161a22"
+            border.color: "#708090"
+            border.width: 1
+
+            Behavior on y { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+
+            GridLayout {
+                anchors.fill: parent
+                anchors.margins: 18
+                columns: 5
+                columnSpacing: 12
+                rowSpacing: 12
+
+                Repeater {
+                    model: root.worldCities
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        radius: 16
+                        color: "#1e232d"
+                        border.color: modelData.city === "Москва" ? "#a9b7c6" : "#33708090"
+                        border.width: 1
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 6
+
+                            Item {
+                                Layout.alignment: Qt.AlignHCenter
+                                width: 82; height: 82
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 41
+                                    color: "#14171d"
+                                    border.color: modelData.city === "Москва" ? "#eceff4" : "#708090"
+                                    border.width: 2
+
+                                    Repeater {
+                                        model: 12
+                                        Item {
+                                            anchors.fill: parent
+                                            rotation: index * 30
+                                            Rectangle {
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                anchors.top: parent.top
+                                                anchors.topMargin: 3
+                                                width: index % 3 === 0 ? 2 : 1
+                                                height: index % 3 === 0 ? 6 : 3
+                                                color: index % 3 === 0 ? "#eceff4" : "#708090"
+                                            }
+                                        }
+                                    }
+
+                                    Item {
+                                        anchors.fill: parent
+                                        rotation: modelData.hAngle
+                                        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.verticalCenter; width: 3; height: 20; radius: 1.5; color: "#eceff4" }
+                                    }
+
+                                    Item {
+                                        anchors.fill: parent
+                                        rotation: modelData.mAngle
+                                        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.verticalCenter; width: 2; height: 29; radius: 1; color: "#a9b7c6" }
+                                    }
+
+                                    Item {
+                                        anchors.fill: parent
+                                        rotation: modelData.sAngle
+                                        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.verticalCenter; width: 1; height: 32; color: "#bf616a" }
+                                    }
+
+                                    Rectangle { anchors.centerIn: parent; width: 5; height: 5; radius: 2.5; color: "#eceff4" }
+                                }
+                            }
+
+                            Column {
+                                Layout.fillWidth: true
+                                spacing: 1
+
+                                Text {
+                                    width: parent.width; horizontalAlignment: Text.AlignHCenter
+                                    text: modelData.timeStr; color: "#eceff4"
+                                    font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15
+                                }
+
+                                Text {
+                                    width: parent.width; horizontalAlignment: Text.AlignHCenter
+                                    text: modelData.city; color: modelData.city === "Москва" ? "#eceff4" : "#d8dee9"
+                                    font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 12
+                                }
+
+                                Text {
+                                    width: parent.width; horizontalAlignment: Text.AlignHCenter
+                                    text: modelData.country; color: "#708090"
+                                    font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Экран блокировки Wayland
+
+
 
     WlSessionLock {
         id: sessionLock

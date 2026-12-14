@@ -10,7 +10,7 @@
         "niri/workspaces"
     ],
     "modules-center": [
-        "clock",
+        "custom/clock",
         "custom/date"
     ],
     "modules-right": [
@@ -23,10 +23,6 @@
     ],
     "niri/workspaces": {
         "format": "{index}"
-    },
-    "clock": {
-        "format": "  {:%H:%M}",
-        "tooltip": false
     },
     "tray": {
         "icon-size": 16,
@@ -89,6 +85,13 @@
         "tooltip-format": "Bluetooth: {status}\nКлик — вкл/выкл",
         "tooltip-format-connected": "Подключено: {device_enumerate}",
         "tooltip-format-enumerate-connected": "{device_alias}",
-        "on-click": "sh -c 'if bluetoothctl show | grep -q \"Powered: yes\"; then bluetoothctl power off; else rfkill unblock bluetooth; bluetoothctl power on; fi'"
+        "on-click": "quickshell ipc call shell toggleBluetooth",
+        "on-click-right": "sh -c 'if bluetoothctl show | grep -q \"Powered: yes\"; then bluetoothctl power off; else rfkill unblock bluetooth; bluetoothctl power on; fi'"
+    },
+    "custom/clock": {
+        "exec": "date +\"  %H:%M\"",
+        "interval": 5,
+        "tooltip": false,
+        "on-click": "quickshell ipc call shell toggleWorldClock"
     }
 }
