@@ -2110,7 +2110,7 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
         }
     }
 
-    // Задний фон для обзора Niri (Mod + O) через namespace "backdrop"
+    // Задний фон для обзора Niri (Mod + O) с мягким размытием и затемнением
     PanelWindow {
         anchors { top: true; bottom: true; left: true; right: true }
         WlrLayershell.layer: WlrLayer.Background
@@ -2119,10 +2119,27 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
         color: "#14171d"
 
         Image {
+            id: backdropImg
             anchors.fill: parent
             source: "file:///home/glebkudr/Pictures/wallpapers/Mecha2.webp"
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
+            visible: false
+        }
+
+        MultiEffect {
+            source: backdropImg
+            anchors.fill: backdropImg
+            blurEnabled: true
+            blurMax: 32
+            blur: 0.65
+            brightness: -0.18
+        }
+
+        // Лёгкая тёмно-стальная вуаль для идеального контраста окон в обзоре
+        Rectangle {
+            anchors.fill: parent
+            color: "#4414171d"
         }
     }
 
