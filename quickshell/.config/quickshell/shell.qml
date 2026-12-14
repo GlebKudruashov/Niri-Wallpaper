@@ -115,7 +115,7 @@ ShellRoot {
     }
 
     function resetPopoverTimer() {
-        if (root.anyPopoverOpen) popoverAutoCloseTimer.restart()
+        if (root.anyPopoverOpen) { popoverAutoCloseTimer.stop(); popoverAutoCloseTimer.start() }
     }
     property bool calendarOpen: false
     property int calYear: new Date().getFullYear()
@@ -1978,6 +1978,21 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
 
         Rectangle {
             id: wcCard
+            clip: true
+
+            // Полоска 15-секундного таймера автозакрытия
+            Rectangle {
+                anchors.top: parent.top
+                anchors.left: parent.left
+                height: 3
+                radius: 1.5
+                color: "#a9b7c6"
+                width: popoverAutoCloseTimer.running && root.worldClockOpen ? 0 : parent.width
+                Behavior on width {
+                    enabled: popoverAutoCloseTimer.running && root.worldClockOpen
+                    NumberAnimation { duration: 15000; easing.type: Easing.Linear }
+                }
+            }
             HoverHandler { onPointChanged: root.resetPopoverTimer() }
             TapHandler { onTapped: root.resetPopoverTimer() }
             anchors.left: parent.left; anchors.right: parent.right
