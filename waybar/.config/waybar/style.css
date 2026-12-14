@@ -1,0 +1,73 @@
+* {
+    font-family: "JetBrainsMono Nerd Font", "FiraCode Nerd Font", sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    border: none;
+    border-radius: 10px;
+    min-height: 0;
+}
+
+window#waybar {
+    background: transparent;
+    color: #e2e8f0;
+}
+
+#workspaces,
+#clock,
+#tray,
+#language,
+#network,
+#pulseaudio,
+#battery {
+    background-color: rgba(24, 28, 35, 0.82);
+    border: 1px solid rgba(112, 128, 144, 0.35);
+    padding: 4px 12px;
+    margin: 0 2px;
+    color: #d8dee9;
+}
+
+#workspaces {
+    padding: 3px 6px;
+}
+
+#workspaces button {
+    padding: 2px 10px;
+    margin: 0 2px;
+    border-radius: 8px;
+    color: #8892b0;
+    background: transparent;
+    transition: all 0.2s ease;
+}
+
+#workspaces button.active {
+    color: #ffffff;
+    background: linear-gradient(135deg, rgba(112, 128, 144, 0.65), rgba(169, 169, 169, 0.35));
+    border: 1px solid rgba(169, 183, 198, 0.5);
+}
+
+#workspaces button:hover {
+    background: rgba(112, 128, 144, 0.25);
+    color: #ffffff;
+}
+
+#clock {
+    color: #eceff4;
+    letter-spacing: 0.3px;
+}
+
+#battery.charging {
+    color: #a3be8c;
+}
+
+#battery.warning:not(.charging) {
+    color: #ebcb8b;
+}
+
+#battery.critical:not(.charging) {
+    color: #bf616a;
+}
+
+#network.disconnected,
+#pulseaudio.muted {
+    color: #bf616a;
+}
