@@ -205,7 +205,7 @@ ShellRoot {
                         anchors.leftMargin: 6
                         anchors.rightMargin: 6
                         spacing: 10
-                        Text { text: root.weatherIcon; color: "#a9b7c6"; font.pixelSize: 34 }
+                        Text { text: root.weatherIcon; color: "#eceff4"; font.pixelSize: 34 }
                         Column {
                             Layout.fillWidth: true
                             spacing: 2
@@ -224,19 +224,23 @@ ShellRoot {
 
                 Rectangle { Layout.fillWidth: true; height: 1; color: "#33708090" }
 
-                // Режим A: Прогноз на 7 дней вперёд
+                // Режим A: Прогноз на 7 дней вперёд (с шелковистым появлением)
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     spacing: 4
-                    visible: root.weatherExpanded
+                    opacity: root.weatherExpanded ? 1.0 : 0.0
+                    visible: opacity > 0.01
+                    scale: root.weatherExpanded ? 1.0 : 0.94
+                    Behavior on opacity { NumberAnimation { duration: 480; easing.type: Easing.InOutCubic } }
+                    Behavior on scale { NumberAnimation { duration: 560; easing.type: Easing.InOutCubic } }
 
                     Repeater {
                         model: root.weatherForecast
                         RowLayout {
                             Layout.fillWidth: true
                             Text { Layout.preferredWidth: 72; text: modelData.day; color: "#d8dee9"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12; font.bold: index === 0 }
-                            Text { Layout.preferredWidth: 28; text: root.codeToIcon(modelData.code); font.pixelSize: 15 }
+                            Text { Layout.preferredWidth: 28; text: root.codeToIcon(modelData.code); color: "#eceff4"; font.pixelSize: 15 }
                             Item { Layout.fillWidth: true }
                             Text { text: modelData.max + "°"; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12; font.bold: true }
                             Text { text: "/ " + modelData.min + "°"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 }
@@ -244,12 +248,16 @@ ShellRoot {
                     }
                 }
 
-                // Режим B: Столбцы CPU / RAM / TEMP
+                // Режим B: Столбцы CPU / RAM / TEMP (с шелковистым появлением)
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     spacing: 12
-                    visible: !root.weatherExpanded
+                    opacity: root.weatherExpanded ? 0.0 : 1.0
+                    visible: opacity > 0.01
+                    scale: root.weatherExpanded ? 0.94 : 1.0
+                    Behavior on opacity { NumberAnimation { duration: 480; easing.type: Easing.InOutCubic } }
+                    Behavior on scale { NumberAnimation { duration: 560; easing.type: Easing.InOutCubic } }
 
                     Rectangle {
                         Layout.fillWidth: true; Layout.fillHeight: true; radius: 12; color: "#1e232d"
