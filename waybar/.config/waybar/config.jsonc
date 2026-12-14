@@ -18,6 +18,7 @@
         "niri/language",
         "network",
         "pulseaudio",
+        "bluetooth",
         "battery"
     ],
     "niri/workspaces": {
@@ -79,5 +80,15 @@
         "interval": 60,
         "tooltip": false,
         "on-click": "quickshell ipc call shell toggleCalendar"
+    },
+    "bluetooth": {
+        "format": "",
+        "format-off": "",
+        "format-disabled": "",
+        "format-connected": " {num_connections}",
+        "tooltip-format": "Bluetooth: {status}\nКлик — вкл/выкл",
+        "tooltip-format-connected": "Подключено: {device_enumerate}",
+        "tooltip-format-enumerate-connected": "{device_alias}",
+        "on-click": "sh -c 'if bluetoothctl show | grep -q \"Powered: yes\"; then bluetoothctl power off; else rfkill unblock bluetooth; bluetoothctl power on; fi'"
     }
 }

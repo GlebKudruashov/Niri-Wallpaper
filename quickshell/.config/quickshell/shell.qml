@@ -16,6 +16,25 @@ ShellRoot {
     property bool wifiOpen: false
     property bool audioOpen: false
     property bool batteryOpen: false
+    property bool anyPopoverOpen: root.wifiOpen || root.audioOpen || root.batteryOpen || root.calendarOpen
+
+    Timer {
+        id: popoverAutoCloseTimer
+        interval: 15000
+        running: root.anyPopoverOpen
+        repeat: false
+        onTriggered: {
+            root.wifiOpen = false
+            root.audioOpen = false
+            root.batteryOpen = false
+            root.calendarOpen = false
+            root.selectedDateKey = ""
+        }
+    }
+
+    function resetPopoverTimer() {
+        if (root.anyPopoverOpen) popoverAutoCloseTimer.restart()
+    }
     property bool calendarOpen: false
     property int calYear: new Date().getFullYear()
     property int calMonth: new Date().getMonth()
@@ -992,6 +1011,8 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
 
         Rectangle {
             id: wifiCard
+            HoverHandler { onPointChanged: root.resetPopoverTimer() }
+            TapHandler { onTapped: root.resetPopoverTimer() }
             anchors.left: parent.left; anchors.right: parent.right
             height: 396
             y: root.wifiOpen ? 0 : -24
@@ -1070,7 +1091,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                                     verticalAlignment: TextInput.AlignVCenter
                                     color: "#ffffff"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 14
                                     echoMode: TextInput.Password; focus: root.wifiTargetSsid !== ""
-                                    text: root.wifiPassInput; onTextChanged: root.wifiPassInput = text
+                                    text: root.wifiPassInput; onTextChanged: { root.wifiPassInput = text; root.resetPopoverTimer() }
                                     onAccepted: {
                                         root.wifiConnecting = true
                                         root.wifiStatus = "Подключение к " + root.wifiTargetSsid + "..."
@@ -1164,6 +1185,8 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
 
         Rectangle {
             id: audioCard
+            HoverHandler { onPointChanged: root.resetPopoverTimer() }
+            TapHandler { onTapped: root.resetPopoverTimer() }
             anchors.left: parent.left; anchors.right: parent.right
             height: 122
             y: root.audioOpen ? 0 : -24
@@ -1269,6 +1292,8 @@ Keys.onEscapePressed: root.batteryOpen = false
 
 Rectangle {
 id: batCard
+            HoverHandler { onPointChanged: root.resetPopoverTimer() }
+            TapHandler { onTapped: root.resetPopoverTimer() }
 anchors.left: parent.left; anchors.right: parent.right
 height: 150
 y: root.batteryOpen ? 0 : -24
@@ -1359,6 +1384,8 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
 
         Rectangle {
             id: calCard
+            HoverHandler { onPointChanged: root.resetPopoverTimer() }
+            TapHandler { onTapped: root.resetPopoverTimer() }
             anchors.left: parent.left; anchors.right: parent.right
             height: root.selectedDateKey !== "" ? 490 : 380
             y: root.calendarOpen ? 0 : -24
@@ -1548,7 +1575,7 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
                                     color: "#ffffff"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 13
                                     focus: root.selectedDateKey !== ""
                                     text: root.noteDraftText
-                                    onTextChanged: root.noteDraftText = text
+                                    onTextChanged: { root.noteDraftText = text; root.resetPopoverTimer() }
                                     onAccepted: saveNoteBtnM.clicked(null)
 
                                     Text {

@@ -74,3 +74,7 @@ window#waybar {
 
 #custom-date { background-color: rgba(22, 26, 34, 0.88); color: #eceff4; padding: 0 10px; margin: 0 3px; border-radius: 14px; border: 1px solid rgba(112, 128, 144, 0.35); }
 #custom-date:hover { background-color: rgba(34, 40, 52, 0.95); border-color: #a9b7c6; }
+
+#bluetooth { background-color: rgba(22, 26, 34, 0.88); color: #eceff4; padding: 0 11px; margin: 0 3px; border-radius: 14px; border: 1px solid rgba(112, 128, 144, 0.35); }
+#bluetooth.off, #bluetooth.disabled { color: #647080; }
+#bluetooth:hover { background-color: rgba(34, 40, 52, 0.95); border-color: #a9b7c6; }
