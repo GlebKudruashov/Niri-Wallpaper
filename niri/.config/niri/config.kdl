@@ -1,4 +1,3 @@
-spawn-at-startup "swaybg" "-m" "fill" "-i" "/home/glebkudr/Pictures/wallpapers/Mecha1.jpg"
 // https://niri-wm.github.io/niri/Configuration:-Introduction
 // https://niri-wm.github.io/niri/Configuration:-Input
 
@@ -73,13 +72,13 @@ layout {
     focus-ring {
 	//off
 	width 5
-	inactive-color "#2F4F4F"
+	inactive-color "#e06c75"
 	active-gradient from="#708090" to="#A9A9A9" angle=135
     }
     border {
         off
         width 5
-	inactive-color "#000000"
+	inactive-color "#e06c75"
         active-gradient	from="#708090" to="#A9A9A9" angle=135
 	urgent-color "DCDCDC"
     }
@@ -453,6 +452,7 @@ binds {
     Ctrl+Shift+S { screenshot; } 
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; } 
     Mod+A hotkey-overlay-title="Tactical Dashboard" { spawn "quickshell" "ipc" "call" "shell" "toggleDashboard"; }
+    Mod+Shift+W hotkey-overlay-title="Theme Carousel" { spawn "quickshell" "ipc" "call" "shell" "toggleThemeWheel"; }
     Mod+X hotkey-overlay-title="Power Menu: wlogout" { spawn "wlogout"; }
     Mod+Shift+E { quit; }
 }

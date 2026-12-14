@@ -3,3 +3,4 @@
 __pycache__/
 .DS_Store
 **/calendar_notes.json
+**/current_theme.json

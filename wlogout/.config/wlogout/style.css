@@ -1,51 +1,30 @@
 * {
-    font-family: "JetBrainsMono Nerd Font", "FiraCode Nerd Font", sans-serif;
-    font-size: 15px;
-    font-weight: 600;
     background-image: none;
     box-shadow: none;
+    font-family: "JetBrainsMono Nerd Font";
 }
-
 window {
-    background-color: rgba(16, 19, 25, 0.72);
+    background-color: rgba(14, 10, 12, 0.86);
 }
-
 button {
-    color: #d8dee9;
-    background-color: rgba(24, 28, 35, 0.78);
-    border: 1px solid rgba(112, 128, 144, 0.35);
-    border-radius: 16px;
+    color: #eceff4;
+    background-color: rgba(28, 20, 24, 0.88);
+    border: 1px solid #bf616a;
+    border-radius: 20px;
     margin: 12px;
     background-repeat: no-repeat;
-    background-position: center 35%;
+    background-position: center;
     background-size: 22%;
-    transition: all 0.2s ease;
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
-
-button:focus,
-button:active,
-button:hover {
-    background-color: rgba(112, 128, 144, 0.45);
-    border: 1px solid rgba(216, 222, 233, 0.8);
-    color: #ffffff;
+button:focus, button:active, button:hover {
+    background-color: rgba(191, 97, 106, 0.28);
+    border: 2px solid #e06c75;
     outline-style: none;
 }
-
-#lock {
-    background-image: image(url("/usr/share/wlogout/icons/lock.png"));
-}
-#logout {
-    background-image: image(url("/usr/share/wlogout/icons/logout.png"));
-}
-#suspend {
-    background-image: image(url("/usr/share/wlogout/icons/suspend.png"));
-}
-#hibernate {
-    background-image: image(url("/usr/share/wlogout/icons/hibernate.png"));
-}
-#shutdown {
-    background-image: image(url("/usr/share/wlogout/icons/shutdown.png"));
-}
-#reboot {
-    background-image: image(url("/usr/share/wlogout/icons/reboot.png"));
-}
+#lock { background-image: image(url("/home/glebkudr/.config/wlogout/icons/lock.svg")); }
+#logout { background-image: image(url("/home/glebkudr/.config/wlogout/icons/logout.svg")); }
+#suspend { background-image: image(url("/home/glebkudr/.config/wlogout/icons/suspend.svg")); }
+#hibernate { background-image: image(url("/home/glebkudr/.config/wlogout/icons/hibernate.svg")); }
+#shutdown { background-image: image(url("/home/glebkudr/.config/wlogout/icons/shutdown.svg")); }
+#reboot { background-image: image(url("/home/glebkudr/.config/wlogout/icons/reboot.svg")); }

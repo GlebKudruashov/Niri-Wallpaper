@@ -18,6 +18,114 @@ ShellRoot {
     property bool batteryOpen: false
     property bool btOpen: false
     property bool worldClockOpen: false
+    property bool themeWheelOpen: false
+    Process {
+        id: loadSavedThemeProc
+        running: true
+        command: ["python3", "-c", "import json; print(json.dumps(json.load(open('/home/glebkudr/.config/quickshell/current_theme.json'))))"]
+        stdout: SplitParser {
+            onRead: (data) => {
+                try {
+                    let obj = JSON.parse(data.trim())
+                    root.themeBg = obj.bg ? ("#f4" + obj.bg.replace("#", "")) : "#f4161a22"
+                    root.themeAccent = obj.accent
+                    root.themeAccentBright = obj.accentBright
+                    root.wallSrcA = "file://" + obj.wall
+                    root.backSrcA = "file://" + obj.backdrop
+                    root.themeAvatar = "file://" + obj.avatar
+                    for (let i = 0; i < root.themesData.length; i++) {
+                        if (root.themesData[i].id === obj.id) root.themeIndex = i
+                    }
+                } catch (e) {}
+            }
+        }
+    }
+    property int themeIndex: 0
+    property string themeBg: "#f4161a22"
+    property string themeAccent: "#708090"
+    property string themeAccentBright: "#a9b7c6"
+    property string themeWall: "file:///home/glebkudr/Pictures/themes/1_mecha_grey/wall.jpg"
+    property string themeBackdrop: "file:///home/glebkudr/Pictures/themes/1_mecha_grey/backdrop.jpg"
+    property string themeAvatar: "file:///home/glebkudr/Pictures/themes/1_mecha_grey/avatar.jpg"
+    property int themeReloadTick: 0
+    property bool useLayerB: false
+    property string wallSrcA: "file:///home/glebkudr/Pictures/themes/1_mecha_grey/wall.jpg"
+    property string wallSrcB: "file:///home/glebkudr/Pictures/themes/1_mecha_grey/wall.jpg"
+    property string backSrcA: "file:///home/glebkudr/Pictures/themes/1_mecha_grey/backdrop.jpg"
+    property string backSrcB: "file:///home/glebkudr/Pictures/themes/1_mecha_grey/backdrop.jpg" 
+
+    property var themesData: [
+        { id: "1_mecha_grey", name: "Mecha Grey", sub: "Индустриальная сталь", accent: "#708090", bright: "#a9b7c6", wall: "file:///home/glebkudr/Pictures/themes/1_mecha_grey/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/1_mecha_grey/avatar.jpg" },
+        { id: "2_crimson_eclipse", name: "Crimson Eclipse", sub: "Багровое затмение", accent: "#bf616a", bright: "#e06c75", wall: "file:///home/glebkudr/Pictures/themes/2_crimson_eclipse/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/2_crimson_eclipse/avatar.gif" },
+        { id: "3_arctic_frost", name: "Arctic Frost", sub: "Ледяной минимализм", accent: "#81a1c1", bright: "#88c0d0", wall: "file:///home/glebkudr/Pictures/themes/3_arctic_frost/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/3_arctic_frost/avatar.jpg" },
+        { id: "4_sand_king", name: "Sand King", sub: "Песчаная буря", accent: "#c88a4b", bright: "#ebcb8b", wall: "file:///home/glebkudr/Pictures/themes/4_sand_king/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/4_sand_king/avatar.jpg" },
+        { id: "5_emerald_woods", name: "Emerald Woods", sub: "Ночной хвойный лес", accent: "#3d8b68", bright: "#8fbcbb", wall: "file:///home/glebkudr/Pictures/themes/5_emerald_woods/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/5_emerald_woods/avatar.jpg" }
+    ]
+
+    Process {
+        id: applyThemeProc
+        property var cmdArgs: ["echo"]
+        command: cmdArgs
+        stdout: SplitParser {
+            onRead: (data) => {
+                try {
+                    let obj = JSON.parse(data.trim())
+                    root.themeBg = obj.bg ? ("#f4" + obj.bg.replace("#", "")) : "#f4161a22"
+                    root.themeAccent = obj.accent
+                    root.themeAccentBright = obj.accentBright
+                    root.themeReloadTick += 1
+                    let nextWall = "file://" + obj.wall
+                    let nextBack = "file://" + obj.backdrop
+                    root.themeAvatar = "file://" + obj.avatar
+                    if (!root.useLayerB) {
+                        root.wallSrcB = nextWall
+                        root.backSrcB = nextBack
+                        root.useLayerB = true
+                    } else {
+                        root.wallSrcA = nextWall
+                        root.backSrcA = nextBack
+                        root.useLayerB = false
+                    }
+                    root.themeWall = nextWall
+                    root.themeBackdrop = nextBack
+                } catch (e) {}
+            }
+        }
+    }
+    property string pendingThemeId: ""
+    Timer {
+        id: themeApplyDebounce
+        interval: 350
+        repeat: false
+        onTriggered: {
+            applyThemeProc.cmdArgs = ["python3", "/home/glebkudr/.config/quickshell/apply_theme.py", root.pendingThemeId]
+            applyThemeProc.running = true
+        }
+    }
+
+    function selectThemeByIndex(idx) {
+        let count = root.themesData.length
+        root.themeIndex = ((idx % count) + count) % count
+        let item = root.themesData[root.themeIndex]
+        root.themeBg = item.bg ? ("#f4" + item.bg.replace("#", "")) : "#f4161a22"
+        root.themeAccent = item.accent
+        root.themeAccentBright = item.bright
+        root.themeAvatar = item.avatar
+
+        let nextBack = item.wall.replace("/wall.jpg", "/backdrop.jpg")
+        if (!root.useLayerB) {
+            root.wallSrcB = item.wall
+            root.backSrcB = nextBack
+            root.useLayerB = true
+        } else {
+            root.wallSrcA = item.wall
+            root.backSrcA = nextBack
+            root.useLayerB = false
+        }
+
+        root.pendingThemeId = item.id
+        themeApplyDebounce.restart()
+    }
     property double lastWcToggleMs: 0
     property var worldCities: []
 
@@ -384,6 +492,12 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
 
         IpcHandler {
         target: "shell"
+        function toggleThemeWheel() {
+            if (!root.locked) {
+                root.dashboardOpen = false; root.wifiOpen = false; root.audioOpen = false; root.batteryOpen = false; root.calendarOpen = false; root.btOpen = false; root.worldClockOpen = false
+                root.themeWheelOpen = !root.themeWheelOpen
+            }
+        }
         function toggleWorldClock() {
             let nowMs = Date.now()
             if (nowMs - root.lastWcToggleMs < 350) return
@@ -590,11 +704,11 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                             RowLayout {
                                 spacing: 8
                                 Text { text: root.weatherTemp; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 24; font.bold: true }
-                                Text { text: "Москва"; color: "#d8dee9"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 13 }
+                                Text { text: "Москва"; color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 13 }
                             }
                             Text {
                                 text: root.weatherExpanded ? "Нажмите для графиков ▴" : (root.weatherDesc + " • 7 дней ▾")
-                                color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11
+                                color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11
                             }
                         }
                     }
@@ -617,11 +731,11 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                         model: root.weatherForecast
                         RowLayout {
                             Layout.fillWidth: true
-                            Text { Layout.preferredWidth: 72; text: modelData.day; color: "#d8dee9"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12; font.bold: index === 0 }
+                            Text { Layout.preferredWidth: 72; text: modelData.day; color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12; font.bold: index === 0 }
                             Text { Layout.preferredWidth: 28; text: root.codeToIcon(modelData.code); color: "#eceff4"; font.pixelSize: 15 }
                             Item { Layout.fillWidth: true }
                             Text { text: modelData.max + "°"; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12; font.bold: true }
-                            Text { text: "/ " + modelData.min + "°"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 }
+                            Text { text: "/ " + modelData.min + "°"; color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 }
                         }
                     }
                 }
@@ -638,21 +752,21 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                     Behavior on scale { NumberAnimation { duration: 560; easing.type: Easing.InOutCubic } }
 
                     Rectangle {
-                        Layout.fillWidth: true; Layout.fillHeight: true; radius: 12; color: "#1e232d"
-                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Math.max(24, parent.height * (root.cpuUsage / 100.0)); radius: 12; color: "#708090" }
-                        Text { anchors.top: parent.top; anchors.topMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: "CPU"; color: "#8892b0"; font.pixelSize: 10; font.bold: true }
+                        Layout.fillWidth: true; Layout.fillHeight: true; radius: 12; color: Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.25))
+                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Math.max(24, parent.height * (root.cpuUsage / 100.0)); radius: 12; color: root.themeAccent }
+                        Text { anchors.top: parent.top; anchors.topMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: "CPU"; color: root.themeAccentBright; font.pixelSize: 10; font.bold: true }
                         Text { anchors.bottom: parent.bottom; anchors.bottomMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: root.cpuUsage + "%"; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
                     }
                     Rectangle {
-                        Layout.fillWidth: true; Layout.fillHeight: true; radius: 12; color: "#1e232d"
-                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: parent.height * 0.45; radius: 12; color: "#8892b0" }
-                        Text { anchors.top: parent.top; anchors.topMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: "RAM"; color: "#8892b0"; font.pixelSize: 10; font.bold: true }
+                        Layout.fillWidth: true; Layout.fillHeight: true; radius: 12; color: Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.25))
+                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: parent.height * 0.45; radius: 12; color: root.themeAccentBright }
+                        Text { anchors.top: parent.top; anchors.topMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: "RAM"; color: root.themeAccentBright; font.pixelSize: 10; font.bold: true }
                         Text { anchors.bottom: parent.bottom; anchors.bottomMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: root.ramUsage; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
                     }
                     Rectangle {
-                        Layout.fillWidth: true; Layout.fillHeight: true; radius: 12; color: "#1e232d"
-                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: parent.height * 0.55; radius: 12; color: "#a9b7c6" }
-                        Text { anchors.top: parent.top; anchors.topMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: "TEMP"; color: "#8892b0"; font.pixelSize: 10; font.bold: true }
+                        Layout.fillWidth: true; Layout.fillHeight: true; radius: 12; color: Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.25))
+                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: parent.height * 0.55; radius: 12; color: root.themeAccentBright }
+                        Text { anchors.top: parent.top; anchors.topMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: "TEMP"; color: root.themeAccentBright; font.pixelSize: 10; font.bold: true }
                         Text { anchors.bottom: parent.bottom; anchors.bottomMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; text: root.cpuTemp; color: "#14171d"; font.pixelSize: 12; font.bold: true }
                     }
                 }
@@ -678,7 +792,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
 
                     Rectangle {
                         anchors.centerIn: parent; width: 128; height: 128; radius: 64
-                        color: "transparent"; border.color: "#eceff4"; border.width: 3
+                        color: "transparent"; border.color: root.themeAccentBright; border.width: 3
                         scale: root.unlocking ? 1.45 : 1.0
                         opacity: root.unlocking ? 0.0 : (root.authenticating ? 0.7 : 0.0)
                         Behavior on scale { NumberAnimation { duration: 400; easing.type: Easing.OutExpo } }
@@ -687,10 +801,10 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
 
                     ClippingRectangle {
                         anchors.centerIn: parent; width: 128; height: 128; radius: 64
-                        color: "#1e232d"
+                        color: Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.25))
                         border.color: root.unlocking ? "#ffffff" : (root.authError ? "#bf616a" : "#708090")
                         border.width: root.unlocking ? 3 : 2
-                        Image { anchors.fill: parent; source: "file:///home/glebkudr/.config/quickshell/avatar.jpg"; fillMode: Image.PreserveAspectCrop }
+                        AnimatedImage { anchors.fill: parent; source: root.themeAvatar; playing: true; paused: false }
                     }
                 }
 
@@ -701,7 +815,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: hudGrid.isLockMode ? root.statusText : "ТАКТИЧЕСКИЙ HUD // АКТИВЕН"
-                        color: root.authError ? "#bf616a" : (root.unlocking ? "#eceff4" : "#8892b0")
+                        color: root.authError ? "#ff5555" : root.themeAccentBright
                         font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; font.bold: true
                     }
                 }
@@ -711,7 +825,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                     visible: hudGrid.isLockMode
                     Layout.alignment: Qt.AlignHCenter
                     width: 268; height: 46; radius: 13
-                    color: "#1e232d"
+                    color: Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.25))
                     clip: true
                     border.color: root.authError ? "#bf616a" : (root.unlocking ? "#ffffff" : (passPulseTimer.running ? "#eceff4" : (passInput.activeFocus ? "#8892b0" : "#44708090")))
                     border.width: passPulseTimer.running || root.unlocking ? 2 : 1
@@ -826,7 +940,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                     Layout.alignment: Qt.AlignHCenter
                     width: 160; height: 36; radius: 10
                     color: closeDashMouse.containsMouse ? "#708090" : "#1e232d"
-                    border.color: "#44708090"; border.width: 1
+                    border.color: root.themeAccent; border.width: 1
                     Text { anchors.centerIn: parent; text: "Скрыть HUD [Esc]"; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12 }
                     MouseArea { id: closeDashMouse; anchors.fill: parent; hoverEnabled: true; onClicked: { root.dashboardOpen = false; root.playerExpanded = false } }
                 }
@@ -859,7 +973,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { text: "УВЕДОМЛЕНИЯ (" + notifHistory.count + ")"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; font.bold: true; Layout.fillWidth: true }
+                    Text { text: "УВЕДОМЛЕНИЯ (" + notifHistory.count + ")"; color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; font.bold: true; Layout.fillWidth: true }
                     Text {
                         visible: notifHistory.count > 0
                         text: "Очистить"
@@ -872,11 +986,11 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                 // Пустая заглушка, когда уведомлений нет
                 Rectangle {
                     visible: notifHistory.count === 0
-                    Layout.fillWidth: true; Layout.preferredHeight: 92; radius: 14; color: "#1e232d"
+                    Layout.fillWidth: true; Layout.preferredHeight: 92; radius: 14; color: Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.25))
                     Column {
                         anchors.centerIn: parent; spacing: 4
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Honorbook // Niri"; color: "#d8dee9"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 12 }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Новых уведомлений нет"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Honorbook // Niri"; color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 12 }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Новых уведомлений нет"; color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 }
                     }
                 }
 
@@ -892,15 +1006,15 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                         width: ListView.view.width
                         height: 56
                         radius: 12
-                        color: "#1e232d"
+                        color: Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.25))
                         Column {
                             anchors.fill: parent; anchors.margins: 8; spacing: 2
                             RowLayout {
                                 width: parent.width
                                 Text { text: model.summary; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true }
-                                Text { text: model.timeStr; color: "#708090"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 9 }
+                                Text { text: model.timeStr; color: root.themeAccent; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 9 }
                             }
-                            Text { width: parent.width; text: model.body !== "" ? model.body : model.appName; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10; elide: Text.ElideRight }
+                            Text { width: parent.width; text: model.body !== "" ? model.body : model.appName; color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10; elide: Text.ElideRight }
                         }
                     }
                 }
@@ -932,7 +1046,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                     anchors.top: parent.top; anchors.right: parent.right; anchors.margins: 10
                     width: 28; height: 28; radius: 14
                     color: closeP.containsMouse ? "#708090" : "#161a22"
-                    border.color: "#44708090"; border.width: 1
+                    border.color: root.themeAccent; border.width: 1
                     Text { anchors.centerIn: parent; text: "✕"; color: "#eceff4"; font.pixelSize: 12; font.bold: true }
                     MouseArea { id: closeP; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.playerExpanded = false }
                 }
@@ -947,8 +1061,8 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
 
                     ClippingRectangle {
                         width: 78; height: 78; radius: 12; color: "#161a22"
-                        border.color: "#44708090"; border.width: 1
-                        Text { anchors.centerIn: parent; text: "♫"; color: "#708090"; font.pixelSize: 28; visible: cCov.source == "" }
+                        border.color: root.themeAccent; border.width: 1
+                        Text { anchors.centerIn: parent; text: "♫"; color: root.themeAccent; font.pixelSize: 28; visible: cCov.source == "" }
                         Image { id: cCov; anchors.fill: parent; source: (playerCard.player && playerCard.player.trackArtUrl) ? playerCard.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop; cache: false; visible: source != "" }
                     }
 
@@ -956,7 +1070,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                         Layout.fillWidth: true
                         spacing: 4
                         MarqueeText { width: parent.width; text: playerCard.player ? (playerCard.player.trackTitle || "Нет трека") : "Нет музыки"; color: "#eceff4"; fontSize: 13; bold: true; centerWhenShort: false }
-                        Text { width: parent.width; text: playerCard.player ? (playerCard.player.trackArtist || "Неизвестный автор") : "Нажмите для плеера"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; elide: Text.ElideRight }
+                        Text { width: parent.width; text: playerCard.player ? (playerCard.player.trackArtist || "Неизвестный автор") : "Нажмите для плеера"; color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; elide: Text.ElideRight }
                     }
                 }
 
@@ -974,8 +1088,8 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                         Layout.alignment: Qt.AlignHCenter
                         Layout.topMargin: 4
                         width: 124; height: 124; radius: 14; color: "#161a22"
-                        border.color: "#66708090"; border.width: 1
-                        Text { anchors.centerIn: parent; text: "♫"; color: "#708090"; font.pixelSize: 36; visible: bCov.source == "" }
+                        border.color: root.themeAccent; border.width: 1
+                        Text { anchors.centerIn: parent; text: "♫"; color: root.themeAccent; font.pixelSize: 36; visible: bCov.source == "" }
                         Image { id: bCov; anchors.fill: parent; source: (playerCard.player && playerCard.player.trackArtUrl) ? playerCard.player.trackArtUrl : ""; fillMode: Image.PreserveAspectCrop; cache: false; visible: source != "" }
                     }
 
@@ -983,7 +1097,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                         Layout.fillWidth: true
                         spacing: 2
                         MarqueeText { width: parent.width; text: playerCard.player ? (playerCard.player.trackTitle || "Нет трека") : "Нет музыки"; color: "#eceff4"; fontSize: 13; bold: true; centerWhenShort: true }
-                        Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: playerCard.player ? (playerCard.player.trackArtist || "") : ""; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; elide: Text.ElideRight }
+                        Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: playerCard.player ? (playerCard.player.trackArtist || "") : ""; color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; elide: Text.ElideRight }
                     }
 
                     ColumnLayout {
@@ -996,7 +1110,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                             height: 6; radius: 3; color: "#14171d"
                             property real progress: (playerCard.player && playerCard.player.length > 0) ? Math.min(1.0, Math.max(0.0, playerCard.player.position / playerCard.player.length)) : 0
 
-                            Rectangle { width: cardSeekBar.width * cardSeekBar.progress; height: parent.height; radius: 3; color: "#a9b7c6" }
+                            Rectangle { width: cardSeekBar.width * cardSeekBar.progress; height: parent.height; radius: 3; color: root.themeAccentBright }
                             Rectangle {
                                 x: Math.max(0, Math.min(cardSeekBar.width - width, cardSeekBar.width * cardSeekBar.progress - width / 2))
                                 anchors.verticalCenter: parent.verticalCenter
@@ -1024,9 +1138,9 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
 
                         RowLayout {
                             Layout.fillWidth: true
-                            Text { text: playerCard.player ? root.formatSec(playerCard.player.position) : "00:00"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10 }
+                            Text { text: playerCard.player ? root.formatSec(playerCard.player.position) : "00:00"; color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10 }
                             Item { Layout.fillWidth: true }
-                            Text { text: playerCard.player ? root.formatSec(playerCard.player.length) : "00:00"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10 }
+                            Text { text: playerCard.player ? root.formatSec(playerCard.player.length) : "00:00"; color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10 }
                         }
                     }
 
@@ -1035,7 +1149,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                         spacing: 24
                         Text { text: "⏮"; color: "#eceff4"; font.pixelSize: 18; MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (playerCard.player) playerCard.player.previous() } }
                         Rectangle {
-                            width: 36; height: 36; radius: 18; color: "#708090"
+                            width: 36; height: 36; radius: 18; color: root.themeAccent
                             Text { anchors.centerIn: parent; text: (playerCard.player && playerCard.player.isPlaying) ? "⏸" : "▶"; color: "#ffffff"; font.pixelSize: 16 }
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (playerCard.player) playerCard.player.togglePlaying() }
                         }
@@ -1066,7 +1180,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                     height: 70
                     radius: 14
                     color: "#ee161a22"
-                    border.color: "#708090"
+                    border.color: root.themeAccent
                     border.width: 1
 
                     MouseArea {
@@ -1082,12 +1196,12 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                         RowLayout {
                             width: parent.width
                             Text { text: model.summary; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true }
-                            Text { text: model.appName; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10 }
+                            Text { text: model.appName; color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10 }
                         }
                         Text {
                             width: parent.width
                             text: model.body !== "" ? model.body : "Новое системное сообщение"
-                            color: "#a9b7c6"
+                            color: root.themeAccentBright
                             font.family: "JetBrainsMono Nerd Font"
                             font.pixelSize: 11
                             elide: Text.ElideRight
@@ -1122,7 +1236,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
             opacity: root.wifiOpen ? 1.0 : 0.0
             scale: root.wifiOpen ? 1.0 : 0.96
             radius: 20
-            color: "#f4161a22"
+            color: root.themeBg
             border.color: root.wifiConnecting ? "#eceff4" : "#708090"
             border.width: 1
             clip: true
@@ -1137,7 +1251,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                 visible: root.wifiConnecting
                 height: 3; width: 120; radius: 1.5
                 anchors.top: parent.top
-                color: "#eceff4"
+                color: root.themeAccentBright
                 SequentialAnimation on x {
                     running: root.wifiConnecting
                     loops: Animation.Infinite
@@ -1178,8 +1292,8 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                     Layout.fillWidth: true
                     Layout.preferredHeight: 84
                     radius: 14
-                    color: "#1e232d"
-                    border.color: "#8892b0"; border.width: 1
+                    color: Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.25))
+                    border.color: root.themeAccentBright; border.width: 1
 
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 12; spacing: 8
@@ -1204,7 +1318,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                                 }
                             }
                             Rectangle {
-                                width: 36; height: 32; radius: 9; color: "#708090"
+                                width: 36; height: 32; radius: 9; color: root.themeAccent
                                 Text { anchors.centerIn: parent; text: "❯"; color: "#ffffff"; font.pixelSize: 14; font.bold: true }
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: wifiPassField.accepted() }
                             }
@@ -1224,7 +1338,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                         height: 48
                         radius: 12
                         color: model.inUse ? "#28303d" : (netItemM.containsMouse ? "#242a37" : "#1e232d")
-                        border.color: model.inUse ? "#eceff4" : (netItemM.containsMouse ? "#708090" : "transparent")
+                        border.color: model.inUse ? root.themeAccentBright : (netItemM.containsMouse ? "#708090" : "transparent")
                         border.width: 1
                         Behavior on color { ColorAnimation { duration: 160 } }
                         Behavior on border.color { ColorAnimation { duration: 160 } }
@@ -1252,10 +1366,10 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
 
                         RowLayout {
                             anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; spacing: 10
-                            Text { text: model.inUse ? "✓" : "📶"; color: model.inUse ? "#eceff4" : "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 16 }
+                            Text { text: model.inUse ? "✓" : "◈"; color: model.inUse ? root.themeAccentBright : "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 16 }
                             Text { text: model.ssid; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 14; font.bold: model.inUse; elide: Text.ElideRight; Layout.fillWidth: true }
-                            Text { text: model.secure ? "🔒" : ""; font.pixelSize: 12 }
-                            Text { text: model.signal + "%"; color: "#a9b7c6"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 13; font.bold: true }
+                            Text { text: model.secure ? "•" : ""; font.pixelSize: 12 }
+                            Text { text: "◈" + " " + model.signal + "%"; color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 13; font.bold: true }
                         }
                     }
                 }
@@ -1296,8 +1410,8 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
             opacity: root.audioOpen ? 1.0 : 0.0
             scale: root.audioOpen ? 1.0 : 0.96
             radius: 20
-            color: "#f4161a22"
-            border.color: "#708090"
+            color: root.themeBg
+            border.color: root.themeAccent
             border.width: 1
 
             Behavior on y { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
@@ -1313,7 +1427,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                     Layout.fillWidth: true
                     spacing: 10
                     Text { text: "ГРОМКОСТЬ"; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
-                    Text { text: root.audioMuted ? "MUTE" : (root.volumeLevel + "%"); color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15 }
+                    Text { text: root.volumeLevel + "%"; color: root.audioMuted ? root.themeAccent : root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15 }
                     Text {
                         text: "✕"; color: closeAudM.containsMouse ? "#ffffff" : "#a9b7c6"; font.pixelSize: 16
                         MouseArea { id: closeAudM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.audioOpen = false }
@@ -1326,9 +1440,10 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
 
                     Rectangle {
                         width: 40; height: 40; radius: 12
-                        color: root.audioMuted ? "#bf616a" : "#1e232d"
+                        color: root.audioMuted ? root.themeAccent : Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.24))
+                        border.color: root.themeAccent; border.width: 1
                         Behavior on color { ColorAnimation { duration: 180 } }
-                        Text { anchors.centerIn: parent; text: root.audioMuted ? "🔇" : (root.volumeLevel === 0 ? "🔈" : (root.volumeLevel < 50 ? "🔉" : "🔊")); color: "#eceff4"; font.pixelSize: 18 }
+                        Text { anchors.centerIn: parent; text: root.audioMuted ? "✕" : (root.volumeLevel < 50 ? "♪" : "♫"); color: root.audioMuted ? "#ffffff" : root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 18 }
                         MouseArea {
                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                             onClicked: {
@@ -1341,18 +1456,18 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                     Rectangle {
                         id: volSlider
                         Layout.fillWidth: true
-                        height: 10; radius: 5; color: "#1e232d"
+                        height: 10; radius: 5; color: Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.25))
 
                         Rectangle {
                             width: volSlider.width * Math.min(1.0, root.volumeLevel / 100.0)
                             height: parent.height; radius: 5
-                            color: root.audioMuted ? "#4c566a" : "#eceff4"
+                            color: root.audioMuted ? Qt.darker(root.themeAccent, 1.45) : root.themeAccentBright
                             Behavior on width { NumberAnimation { duration: 80; easing.type: Easing.OutQuad } }
                         }
                         Rectangle {
                             x: Math.max(0, Math.min(volSlider.width - width, volSlider.width * (root.volumeLevel / 100.0) - width / 2))
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 18; height: 18; radius: 9; color: "#ffffff"
+                            width: 18; height: 18; radius: 9; color: root.themeAccentBright
                         }
 
                         MouseArea {
@@ -1403,8 +1518,8 @@ y: root.batteryOpen ? 0 : -24
 opacity: root.batteryOpen ? 1.0 : 0.0
 scale: root.batteryOpen ? 1.0 : 0.96
 radius: 20
-color: "#f4161a22"
-border.color: "#708090"
+color: root.themeBg
+border.color: root.themeAccent
 border.width: 1
 
 Behavior on y { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
@@ -1430,12 +1545,12 @@ MouseArea { id: closeBatM; anchors.fill: parent; hoverEnabled: true; cursorShape
 // Анимированная шкала заряда
 Rectangle {
 Layout.fillWidth: true
-height: 12; radius: 6; color: "#1e232d"
+height: 12; radius: 6; color: Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.25))
 
 Rectangle {
 width: parent.width * Math.min(1.0, Math.max(0.05, root.batPercent / 100.0))
 height: parent.height; radius: 6
-color: root.batStatus === "Заряжается" ? "#a3be8c" : (root.batPercent <= 20 ? "#bf616a" : "#eceff4")
+color: root.batStatus === "Заряжается" ? "#a3be8c" : (root.batPercent <= 20 ? "#ff5555" : root.themeAccentBright)
 Behavior on width { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
 }
 }
@@ -1443,8 +1558,8 @@ Behavior on width { NumberAnimation { duration: 450; easing.type: Easing.OutCubi
 // Статус и оставшееся время в часах и минутах
 RowLayout {
 Layout.fillWidth: true
-Text { text: root.batStatus + (root.batPower !== "" ? " (" + root.batPower + ")" : ""); color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12; Layout.fillWidth: true }
-Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 13 }
+Text { text: root.batStatus + (root.batPower !== "" ? " (" + root.batPower + ")" : ""); color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12; Layout.fillWidth: true }
+Text { text: " " + root.batTimeLeft; color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 13 }
 }
 }
 }
@@ -1496,15 +1611,15 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
             scale: root.calendarOpen ? 1.0 : 0.94
             transformOrigin: Item.Top
             radius: 20
-            color: "#f4161a22"
-            border.color: "#708090"
+            color: root.themeBg
+            border.color: root.themeAccent
             border.width: 1
             clip: true
 
-            Behavior on height { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
-            Behavior on y { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+            Behavior on height { NumberAnimation { duration: 420; easing.type: Easing.OutQuint } }
+            Behavior on y { NumberAnimation { duration: 480; easing.type: Easing.OutQuint } }
             Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-            Behavior on scale { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 480; easing.type: Easing.OutQuint } }
 
             ColumnLayout {
                 anchors.fill: parent
@@ -1647,8 +1762,8 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
                     Layout.fillWidth: true
                     Layout.preferredHeight: 94
                     radius: 14
-                    color: "#1e232d"
-                    border.color: "#708090"
+                    color: Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.25))
+                    border.color: root.themeAccent
                     border.width: 1
 
                     ColumnLayout {
@@ -1660,7 +1775,7 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
                             Layout.fillWidth: true
                             Text { text: "📌 " + root.selectedDateLabel; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 12; Layout.fillWidth: true }
                             Text {
-                                text: "✕"; color: "#8892b0"; font.pixelSize: 13
+                                text: "✕"; color: root.themeAccentBright; font.pixelSize: 13
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.selectedDateKey = "" }
                             }
                         }
@@ -1693,7 +1808,7 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
                             }
 
                             Rectangle {
-                                width: 38; height: 34; radius: 9; color: "#708090"
+                                width: 38; height: 34; radius: 9; color: root.themeAccent
                                 Text { anchors.centerIn: parent; text: "✓"; color: "#ffffff"; font.bold: true; font.pixelSize: 15 }
                                 MouseArea {
                                     id: saveNoteBtnM; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -1740,7 +1855,7 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
             opacity: root.btOpen ? 1.0 : 0.0
             scale: root.btOpen ? 1.0 : 0.96
             radius: 20
-            color: "#f4161a22"
+            color: root.themeBg
             border.color: root.btBusy ? "#eceff4" : "#708090"
             border.width: 1
             clip: true
@@ -1755,7 +1870,7 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
                 visible: root.btBusy
                 height: 3; width: 120; radius: 1.5
                 anchors.top: parent.top
-                color: "#eceff4"
+                color: root.themeAccentBright
                 SequentialAnimation on x {
                     running: root.btBusy
                     loops: Animation.Infinite
@@ -1776,8 +1891,8 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
                     // Тумблер питания Bluetooth (ВКЛ / ВЫКЛ)
                     Rectangle {
                         width: 54; height: 26; radius: 13
-                        color: root.btPowered ? "#eceff4" : "#1e232d"
-                        border.color: "#708090"; border.width: 1
+                        color: root.btPowered ? root.themeAccentBright : "#1e232d"
+                        border.color: root.themeAccent; border.width: 1
                         Behavior on color { ColorAnimation { duration: 200 } }
                         Text {
                             anchors.centerIn: parent
@@ -1839,7 +1954,7 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
                         height: 48
                         radius: 12
                         color: model.connected ? "#28303d" : (btDevM.containsMouse ? "#242a37" : "#1e232d")
-                        border.color: model.connected ? "#eceff4" : (btDevM.containsMouse ? "#708090" : "transparent")
+                        border.color: model.connected ? root.themeAccentBright : (btDevM.containsMouse ? "#708090" : "transparent")
                         border.width: 1
                         Behavior on color { ColorAnimation { duration: 160 } }
                         Behavior on border.color { ColorAnimation { duration: 160 } }
@@ -1870,7 +1985,7 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
                             // Умная иконка устройства (наушники, колонка, мышь, клавиатура, геймпад)
                             Text {
                                 text: model.iconChar
-                                color: model.connected ? "#eceff4" : "#8892b0"
+                                color: model.connected ? root.themeAccentBright : "#8892b0"
                                 font.pixelSize: 15
                             }
 
@@ -1900,7 +2015,7 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
                                 visible: model.bat !== ""
                                 width: 48; height: 22; radius: 7
                                 color: "#14171d"
-                                border.color: "#44708090"; border.width: 1
+                                border.color: root.themeAccent; border.width: 1
                                 Text {
                                     anchors.centerIn: parent
                                     text: "🔋" + model.bat + "%"
@@ -1986,7 +2101,7 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
                 anchors.left: parent.left
                 height: 3
                 radius: 1.5
-                color: "#a9b7c6"
+                color: root.themeAccentBright
                 width: popoverAutoCloseTimer.running && root.worldClockOpen ? 0 : parent.width
                 Behavior on width {
                     enabled: popoverAutoCloseTimer.running && root.worldClockOpen
@@ -2003,8 +2118,8 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
                 if (opacity <= 0.01 && !root.worldClockOpen) wcWin.visible = false
             }
             radius: 20
-            color: "#f4161a22"
-            border.color: "#708090"
+            color: root.themeBg
+            border.color: root.themeAccent
             border.width: 1
 
             Behavior on y { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
@@ -2023,7 +2138,7 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         radius: 16
-                        color: "#1e232d"
+                        color: Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.25))
                         border.color: modelData.city === "Москва" ? "#a9b7c6" : "#33708090"
                         border.width: 1
 
@@ -2068,7 +2183,7 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
                                     Item {
                                         anchors.fill: parent
                                         rotation: modelData.mAngle
-                                        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.verticalCenter; width: 2; height: 29; radius: 1; color: "#a9b7c6" }
+                                        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.verticalCenter; width: 2; height: 29; radius: 1; color: root.themeAccentBright }
                                     }
 
                                     Item {
@@ -2099,7 +2214,7 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
 
                                 Text {
                                     width: parent.width; horizontalAlignment: Text.AlignHCenter
-                                    text: modelData.country; color: "#708090"
+                                    text: modelData.country; color: root.themeAccent
                                     font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10
                                 }
                             }
@@ -2110,7 +2225,34 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
         }
     }
 
-    // Задний фон для обзора Niri (Mod + O) с мягким размытием и затемнением
+        // 1. Основные обои рабочего стола с нежным кроссфейдом (850 мс)
+    PanelWindow {
+        anchors { top: true; bottom: true; left: true; right: true }
+        WlrLayershell.layer: WlrLayer.Background
+        WlrLayershell.namespace: "desktop-wallpaper"
+        exclusionMode: ExclusionMode.Ignore
+        color: "#14171d"
+
+        Image {
+            anchors.fill: parent
+            source: root.wallSrcA
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            opacity: root.useLayerB ? 0.0 : 1.0
+            Behavior on opacity { NumberAnimation { duration: 900; easing.type: Easing.InOutSine } }
+        }
+
+        Image {
+            anchors.fill: parent
+            source: root.wallSrcB
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            opacity: root.useLayerB ? 1.0 : 0.0
+            Behavior on opacity { NumberAnimation { duration: 900; easing.type: Easing.InOutSine } }
+        }
+    }
+
+    // 2. Задний фон для обзора Niri (Mod + O) с нежным кроссфейдом и размытием
     PanelWindow {
         anchors { top: true; bottom: true; left: true; right: true }
         WlrLayershell.layer: WlrLayer.Background
@@ -2118,32 +2260,229 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
         exclusionMode: ExclusionMode.Ignore
         color: "#14171d"
 
-        Image {
-            id: backdropImg
+        Item {
+            id: backdropStack
             anchors.fill: parent
-            source: "file:///home/glebkudr/Pictures/wallpapers/Mecha2.webp"
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
             visible: false
+
+            Image {
+                anchors.fill: parent
+                source: root.backSrcA
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                opacity: root.useLayerB ? 0.0 : 1.0
+                Behavior on opacity { NumberAnimation { duration: 900; easing.type: Easing.InOutSine } }
+            }
+
+            Image {
+                anchors.fill: parent
+                source: root.backSrcB
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                opacity: root.useLayerB ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 900; easing.type: Easing.InOutSine } }
+            }
         }
 
         MultiEffect {
-            source: backdropImg
-            anchors.fill: backdropImg
+            source: backdropStack
+            anchors.fill: backdropStack
             blurEnabled: true
             blurMax: 32
             blur: 0.65
             brightness: -0.18
         }
 
-        // Лёгкая тёмно-стальная вуаль для идеального контраста окон в обзоре
         Rectangle {
             anchors.fill: parent
             color: "#4414171d"
         }
     }
 
+    // Интерактивная карусель 5 тем (вызов по Mod + Shift + W)
+    PanelWindow {
+        id: themeWin
+        visible: root.themeWheelOpen || themeOverlay.opacity > 0.01
+        anchors { top: true; bottom: true; left: true; right: true }
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: root.themeWheelOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+
+        Rectangle {
+            id: themeOverlay
+            anchors.fill: parent
+            color: "#b80d1015"
+            opacity: root.themeWheelOpen ? 1.0 : 0.0
+            Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+
+            MouseArea { anchors.fill: parent; onClicked: root.themeWheelOpen = false }
+
+            // Управление с клавиатуры (← / → крутят темы, Enter / Esc закрывают)
+            Item {
+                focus: root.themeWheelOpen
+                Keys.onLeftPressed: root.selectThemeByIndex(root.themeIndex - 1)
+                Keys.onRightPressed: root.selectThemeByIndex(root.themeIndex + 1)
+                Keys.onReturnPressed: root.themeWheelOpen = false
+                Keys.onEscapePressed: root.themeWheelOpen = false
+            }
+
+            // Колёсико мыши тоже плавно крутит карусель тем
+            WheelHandler {
+                onWheel: (event) => {
+                    if (event.angleDelta.y > 0 || event.angleDelta.x > 0) root.selectThemeByIndex(root.themeIndex - 1)
+                    else root.selectThemeByIndex(root.themeIndex + 1)
+                }
+            }
+
+            Column {
+                anchors.centerIn: parent
+                spacing: 26
+
+                // Заголовок текущей выбранной темы
+                Column {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 4
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: root.themesData[root.themeIndex].name.toUpperCase()
+                        color: root.themesData[root.themeIndex].bright
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.bold: true
+                        font.pixelSize: 22
+                        Behavior on color { ColorAnimation { duration: 300 } }
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: root.themesData[root.themeIndex].sub + "  •  ← / → или колёсико  •  Enter — готово"
+                        color: root.themeAccentBright
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.pixelSize: 12
+                    }
+                }
+
+                // Горизонтальная 3D-карусель из 5 карточек тем
+                Item {
+                    width: 1120
+                    height: 290
+
+                    Repeater {
+                        model: root.themesData.length
+                        Rectangle {
+                            property var itemData: root.themesData[index]
+                            // Кольцевое смещение относительно активной карточки (-2, -1, 0, +1, +2)
+                            property int rawDiff: index - root.themeIndex
+                            property int relPos: rawDiff > 2 ? rawDiff - 5 : (rawDiff < -2 ? rawDiff + 5 : rawDiff)
+                            property bool isCenter: relPos === 0
+
+                            width: 240
+                            height: 250
+                            radius: 20
+                            color: "#161a22"
+                            border.color: isCenter ? itemData.bright : "#44708090"
+                            border.width: isCenter ? 2 : 1
+                            z: 10 - Math.abs(relPos)
+
+                            x: (parent.width / 2 - width / 2) + relPos * 215
+                            y: (parent.height / 2 - height / 2) + Math.abs(relPos) * 14
+                            scale: isCenter ? 1.12 : (Math.abs(relPos) === 1 ? 0.90 : 0.76)
+                            opacity: isCenter ? 1.0 : (Math.abs(relPos) === 1 ? 0.78 : 0.45)
+
+                            Behavior on x { NumberAnimation { duration: 480; easing.type: Easing.OutQuint } }
+                            Behavior on y { NumberAnimation { duration: 480; easing.type: Easing.OutQuint } }
+                            Behavior on scale { NumberAnimation { duration: 480; easing.type: Easing.OutQuint } }
+                            Behavior on opacity { NumberAnimation { duration: 420; easing.type: Easing.OutQuint } }
+                            Behavior on border.color { ColorAnimation { duration: 250 } }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (isCenter) root.themeWheelOpen = false
+                                    else root.selectThemeByIndex(index)
+                                }
+                            }
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                spacing: 10
+
+                                // Превью обоев темы + круглая аватарка в углу
+                                Item {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 145
+
+                                    ClippingRectangle {
+                                        anchors.fill: parent
+                                        radius: 14
+                                        color: Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.25))
+                                        Image {
+                                            anchors.fill: parent
+                                            source: itemData.wall
+                                            fillMode: Image.PreserveAspectCrop
+                                            asynchronous: true
+                                        }
+                                    }
+
+                                    // Мини-аватар темы в правом нижнем углу превью
+                                    ClippingRectangle {
+                                        anchors.right: parent.right
+                                        anchors.bottom: parent.bottom
+                                        anchors.margins: 8
+                                        width: 44; height: 44; radius: 22
+                                        border.color: itemData.bright
+                                        border.width: 2
+                                        AnimatedImage {
+                                            anchors.fill: parent
+                                            source: itemData.avatar; playing: true; paused: false
+                                            fillMode: Image.PreserveAspectCrop
+                                            asynchronous: true
+                                        }
+                                    }
+                                }
+
+                                // Название темы и цветовые кружки палитры
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Column {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        Text {
+                                            text: itemData.name
+                                            color: "#eceff4"
+                                            font.family: "JetBrainsMono Nerd Font"
+                                            font.bold: true
+                                            font.pixelSize: 13
+                                        }
+                                        Text {
+                                            text: itemData.sub
+                                            color: root.themeAccentBright
+                                            font.family: "JetBrainsMono Nerd Font"
+                                            font.pixelSize: 10
+                                            elide: Text.ElideRight
+                                            width: parent.width
+                                        }
+                                    }
+
+                                    Row {
+                                        spacing: 4
+                                        Rectangle { width: 12; height: 12; radius: 6; color: itemData.accent }
+                                        Rectangle { width: 12; height: 12; radius: 6; color: itemData.bright }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Экран блокировки Wayland
+
 
 
 
@@ -2190,7 +2529,7 @@ Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrain
                     Text {
                         id: bigDate
                         anchors.horizontalCenter: parent.horizontalCenter
-                        color: "#a9b7c6"
+                        color: root.themeAccentBright
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 18
                         font.bold: true

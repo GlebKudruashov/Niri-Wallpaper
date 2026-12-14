@@ -6,7 +6,7 @@ echo "POWER|$powered"
 timeout 4s bluetoothctl --timeout 4 scan on >/dev/null 2>&1 &
 sleep 1.2
 
-bluetoothctl devices | while read -r _ mac name; do
+bluetoothctl devices | sed -r "s/\[[0-9;]*[mK]//g" | while read -r _ mac name; do
     [ -z "$mac" ] && continue
     [ -z "$name" ] && name="$mac"
     echo "$name" | grep -Eq "^([0-9A-Fa-f]{2}-){5}[0-9A-Fa-f]{2}$" && continue
