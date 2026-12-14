@@ -7,6 +7,7 @@ import Quickshell.Widgets
 import Quickshell.Io
 import Quickshell.Services.Pam
 import Quickshell.Services.Mpris
+import Quickshell.Services.Notifications
 
 ShellRoot {
     id: root
@@ -15,6 +16,7 @@ ShellRoot {
     property bool unlocking: false
     property bool authError: false
     property string passwordText: ""
+    property int keyPulse: 0
     property string statusText: "СИСТЕМА ЗАБЛОКИРОВАНА"
     property bool authenticating: false
 
@@ -55,6 +57,43 @@ ShellRoot {
         let m = Math.floor(s / 60)
         let sec = Math.floor(s % 60)
         return (m < 10 ? "0" + m : m) + ":" + (sec < 10 ? "0" + sec : sec)
+    }
+
+    // Сервер системных уведомлений (заменяет mako/dunst)
+    ListModel { id: notifHistory }
+    ListModel { id: activePopups }
+
+    NotificationServer {
+        id: notifServer
+        keepOnReload: true
+        bodySupported: true
+        actionsSupported: false
+
+        onNotification: (notif) => {
+            notif.tracked = true
+            let item = {
+                appName: notif.appName || "Система",
+                summary: notif.summary || "Уведомление",
+                body: notif.body || "",
+                timeStr: Qt.formatTime(new Date(), "HH:mm")
+            }
+            notifHistory.insert(0, item)
+            if (notifHistory.count > 10) notifHistory.remove(10)
+
+            activePopups.insert(0, item)
+            if (activePopups.count > 3) activePopups.remove(3)
+            popupHideTimer.restart()
+        }
+    }
+
+    Timer {
+        id: popupHideTimer
+        interval: 5000
+        repeat: true
+        running: activePopups.count > 0
+        onTriggered: {
+            if (activePopups.count > 0) activePopups.remove(activePopups.count - 1)
+        }
     }
 
     Timer {
@@ -332,10 +371,15 @@ ShellRoot {
                     id: passBox
                     visible: hudGrid.isLockMode
                     Layout.alignment: Qt.AlignHCenter
-                    width: 260; height: 42; radius: 12
+                    width: 268; height: 46; radius: 13
                     color: "#1e232d"
-                    border.color: root.authError ? "#bf616a" : (root.unlocking ? "#eceff4" : (passInput.activeFocus ? "#a9b7c6" : "#44708090"))
-                    border.width: 1
+                    clip: true
+                    border.color: root.authError ? "#bf616a" : (root.unlocking ? "#ffffff" : (passPulseTimer.running ? "#eceff4" : (passInput.activeFocus ? "#8892b0" : "#44708090")))
+                    border.width: passPulseTimer.running || root.unlocking ? 2 : 1
+
+                    Behavior on border.color { ColorAnimation { duration: 150 } }
+
+                    Timer { id: passPulseTimer; interval: 140 }
 
                     transform: Translate { id: shakeTx; x: 0 }
                     SequentialAnimation {
@@ -348,23 +392,92 @@ ShellRoot {
                     }
                     Connections { target: root; function onAuthErrorChanged() { if (root.authError) shakeAnim.restart() } }
 
-                    RowLayout {
-                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 8
-                        TextInput {
-                            id: passInput
-                            Layout.fillWidth: true; color: "#ffffff"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 14
-                            echoMode: TextInput.Password; passwordCharacter: "•"; focus: hudGrid.isLockMode
-                            text: root.passwordText; onTextChanged: root.passwordText = text
-                            onAccepted: {
-                                if (!root.authenticating && text.length > 0) {
-                                    root.authenticating = true; root.authError = false; root.statusText = "ИДЕНТИФИКАЦИЯ..."; pam.start()
+                    // Бегущий сканер по нижнему краю поля при проверке пароля
+                    Rectangle {
+                        id: scanBeam
+                        visible: root.authenticating
+                        height: 2; width: 90; radius: 1
+                        anchors.bottom: parent.bottom
+                        color: "#eceff4"
+                        SequentialAnimation on x {
+                            running: root.authenticating
+                            loops: Animation.Infinite
+                            NumberAnimation { from: -90; to: 268; duration: 650; easing.type: Easing.InOutQuad }
+                        }
+                    }
+
+                    // Скрытый TextInput для перехвата клавиатуры
+                    TextInput {
+                        id: passInput
+                        anchors.fill: parent
+                        opacity: 0
+                        focus: hudGrid.isLockMode
+                        echoMode: TextInput.Password
+                        text: root.passwordText
+                        onTextChanged: {
+                            root.passwordText = text
+                            root.authError = false
+                            passPulseTimer.restart()
+                        }
+                        onAccepted: {
+                            if (!root.authenticating && text.length > 0) {
+                                root.authenticating = true; root.authError = false; root.statusText = "ИДЕНТИФИКАЦИЯ..."; pam.start()
+                            }
+                        }
+                    }
+
+                    Item {
+                        anchors.fill: parent
+
+                        // Подсказка строго по центру, пока пароль пустой
+                        Text {
+                            anchors.centerIn: parent
+                            text: "КЛЮЧ ДОСТУПА"
+                            color: "#4c566a"
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 11
+                            font.bold: true
+                            opacity: root.passwordText.length === 0 ? 1.0 : 0.0
+                            Behavior on opacity { NumberAnimation { duration: 160 } }
+                        }
+
+                        // Тактические квадраты строго по центру (без мерцания старых символов)
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: 6
+
+                            Repeater {
+                                model: 18
+                                Rectangle {
+                                    property bool active: index < root.passwordText.length
+                                    visible: active || opacity > 0.01
+                                    width: active ? 9 : 0
+                                    height: 9
+                                    radius: 2
+                                    color: root.authError ? "#bf616a" : (root.unlocking ? "#ffffff" : "#eceff4")
+                                    opacity: active ? 1.0 : 0.0
+                                    scale: active ? 1.0 : 0.4
+
+                                    Behavior on width { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                                    Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
+                                    Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutQuad } }
                                 }
                             }
                         }
+
+                        // Аккуратная кнопка ❯ справа (появляется при вводе)
                         Rectangle {
-                            width: 28; height: 28; radius: 8; color: "#708090"
+                            anchors.right: parent.right
+                            anchors.rightMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 28; height: 28; radius: 8
+                            color: enterBtnM.containsMouse ? "#8892b0" : "#708090"
+                            opacity: root.passwordText.length > 0 ? 1.0 : 0.0
+                            visible: opacity > 0.01
+                            Behavior on opacity { NumberAnimation { duration: 160 } }
+                            Behavior on color { ColorAnimation { duration: 150 } }
                             Text { anchors.centerIn: parent; text: "❯"; color: "#ffffff"; font.bold: true }
-                            MouseArea { anchors.fill: parent; onClicked: passInput.accepted() }
+                            MouseArea { id: enterBtnM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: passInput.accepted() }
                         }
                     }
                 }
@@ -405,14 +518,51 @@ ShellRoot {
                 opacity: root.playerExpanded ? 0.0 : 1.0
                 Behavior on opacity { NumberAnimation { duration: 200 } }
 
-                Text { text: "УВЕДОМЛЕНИЯ"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; font.bold: true }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text { text: "УВЕДОМЛЕНИЯ (" + notifHistory.count + ")"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; font.bold: true; Layout.fillWidth: true }
+                    Text {
+                        visible: notifHistory.count > 0
+                        text: "Очистить"
+                        color: clearNotifM.containsMouse ? "#eceff4" : "#708090"
+                        font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10
+                        MouseArea { id: clearNotifM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: notifHistory.clear() }
+                    }
+                }
 
+                // Пустая заглушка, когда уведомлений нет
                 Rectangle {
+                    visible: notifHistory.count === 0
                     Layout.fillWidth: true; Layout.preferredHeight: 92; radius: 14; color: "#1e232d"
                     Column {
                         anchors.centerIn: parent; spacing: 4
                         Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Honorbook // Niri"; color: "#d8dee9"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 12 }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Все системы в норме"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Новых уведомлений нет"; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 }
+                    }
+                }
+
+                // Список входящих уведомлений
+                ListView {
+                    visible: notifHistory.count > 0
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 155
+                    clip: true
+                    spacing: 6
+                    model: notifHistory
+                    delegate: Rectangle {
+                        width: ListView.view.width
+                        height: 56
+                        radius: 12
+                        color: "#1e232d"
+                        Column {
+                            anchors.fill: parent; anchors.margins: 8; spacing: 2
+                            RowLayout {
+                                width: parent.width
+                                Text { text: model.summary; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true }
+                                Text { text: model.timeStr; color: "#708090"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 9 }
+                            }
+                            Text { width: parent.width; text: model.body !== "" ? model.body : model.appName; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10; elide: Text.ElideRight }
+                        }
                     }
                 }
 
@@ -557,6 +707,58 @@ ShellRoot {
         }
     }
 
+    // Всплывающие уведомления в правом верхнем углу экрана
+    PanelWindow {
+        visible: activePopups.count > 0 && !root.locked
+        anchors { top: true; right: true }
+        margins { top: 52; right: 16 }
+        implicitWidth: 320
+        implicitHeight: activePopups.count * 78
+        color: "transparent"
+
+        Column {
+            anchors.fill: parent
+            spacing: 8
+
+            Repeater {
+                model: activePopups
+                Rectangle {
+                    width: 320
+                    height: 70
+                    radius: 14
+                    color: "#ee161a22"
+                    border.color: "#708090"
+                    border.width: 1
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: activePopups.remove(index)
+                    }
+
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        spacing: 4
+                        RowLayout {
+                            width: parent.width
+                            Text { text: model.summary; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true }
+                            Text { text: model.appName; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10 }
+                        }
+                        Text {
+                            width: parent.width
+                            text: model.body !== "" ? model.body : "Новое системное сообщение"
+                            color: "#a9b7c6"
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Оверлей Дашборда
     PanelWindow {
         visible: root.dashboardOpen && !root.locked
@@ -594,14 +796,37 @@ ShellRoot {
                 MultiEffect { anchors.fill: bgImg; source: bgImg; blurEnabled: true; blurMax: 48; blur: 0.85; brightness: -0.25 }
 
                 Column {
-                    anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top; anchors.topMargin: 54; spacing: 4
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    anchors.topMargin: 38
+                    spacing: 2
+
                     Text {
-                        id: bigClock; anchors.horizontalCenter: parent.horizontalCenter; color: "#eceff4"
-                        font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 68; font.bold: true
+                        id: bigClock
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        color: "#eceff4"
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.pixelSize: 96
+                        font.bold: true
                         text: Qt.formatTime(new Date(), "HH:mm")
-                        Timer { interval: 1000; running: true; repeat: true; onTriggered: bigClock.text = Qt.formatTime(new Date(), "HH:mm") }
+                        Timer {
+                            interval: 1000; running: true; repeat: true
+                            onTriggered: {
+                                bigClock.text = Qt.formatTime(new Date(), "HH:mm")
+                                bigDate.text = new Date().toLocaleDateString(Qt.locale("ru_RU"), "dddd, d MMMM").toUpperCase()
+                            }
+                        }
                     }
-                    Text { anchors.horizontalCenter: parent.horizontalCenter; color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 13; text: Qt.formatDate(new Date(), "dddd, d MMMM").toUpperCase() }
+
+                    Text {
+                        id: bigDate
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        color: "#a9b7c6"
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.pixelSize: 18
+                        font.bold: true
+                        text: new Date().toLocaleDateString(Qt.locale("ru_RU"), "dddd, d MMMM").toUpperCase()
+                    }
                 }
 
                 TacticalHudGrid {
