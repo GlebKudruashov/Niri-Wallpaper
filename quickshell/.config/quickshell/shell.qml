@@ -13,6 +13,185 @@ ShellRoot {
     id: root
     property bool locked: false
     property bool dashboardOpen: false
+    property bool wifiOpen: false
+    property bool audioOpen: false
+    property bool batteryOpen: false
+    property bool calendarOpen: false
+    property int calYear: new Date().getFullYear()
+    property int calMonth: new Date().getMonth()
+    property var calDays: []
+    property string calHeaderTitle: ""
+    property var calNotes: ({})
+    property string selectedDateKey: ""
+    property string selectedDateLabel: ""
+    property string noteDraftText: ""
+
+    Process {
+        id: loadNotesProc
+        command: ["python3", "/home/glebkudr/.config/quickshell/cal_notes.py", "get_all"]
+        stdout: SplitParser {
+            onRead: (data) => {
+                try {
+                    root.calNotes = JSON.parse(data.trim())
+                    root.buildCalendar(); loadNotesProc.running = true
+                } catch (e) {}
+            }
+        }
+    }
+
+    Process {
+        id: saveNoteProc
+        property var cmdArgs: ["echo"]
+        command: cmdArgs
+        stdout: SplitParser {
+            onRead: (data) => {
+                try {
+                    root.calNotes = JSON.parse(data.trim())
+                    root.buildCalendar()
+                } catch (e) {}
+            }
+        }
+    }
+
+    Process {
+        id: checkTodayNoteProc
+        command: ["python3", "/home/glebkudr/.config/quickshell/cal_notes.py", "check_today"]
+    }
+
+    // Проверяем заметки на сегодня при запуске (через 2 сек) и каждые 15 минут
+    Timer { interval: 2000; running: true; repeat: false; onTriggered: checkTodayNoteProc.running = true }
+    Timer { interval: 900000; running: true; repeat: true; onTriggered: checkTodayNoteProc.running = true }
+
+    function buildCalendar() {
+        let monthsRu = ["ЯНВАРЬ", "ФЕВРАЛЬ", "МАРТ", "АПРЕЛЬ", "МАЙ", "ИЮНЬ", "ИЮЛЬ", "АВГУСТ", "СЕНТЯБРЬ", "ОКТЯБРЬ", "НОЯБРЬ", "ДЕКАБРЬ"]
+        root.calHeaderTitle = monthsRu[root.calMonth] + " " + root.calYear
+
+        let firstDay = new Date(root.calYear, root.calMonth, 1).getDay()
+        let startOffset = (firstDay === 0) ? 6 : (firstDay - 1) // Пн = 0 ... Вс = 6
+        let daysInMonth = new Date(root.calYear, root.calMonth + 1, 0).getDate()
+
+        let now = new Date()
+        let isCurMonth = (now.getFullYear() === root.calYear && now.getMonth() === root.calMonth)
+        let todayDate = now.getDate()
+
+        let arr = []
+        let mStr = (root.calMonth + 1 < 10 ? "0" : "") + (root.calMonth + 1)
+        for (let i = 0; i < startOffset; i++) arr.push({ day: "", dateKey: "", hasNote: false, isToday: false, isWeekend: false })
+        for (let d = 1; d <= daysInMonth; d++) {
+            let col = (startOffset + d - 1) % 7
+            let dStr = (d < 10 ? "0" : "") + d
+            let dKey = root.calYear + "-" + mStr + "-" + dStr
+            let hasN = root.calNotes && root.calNotes[dKey] !== undefined && root.calNotes[dKey] !== ""
+            arr.push({ day: d.toString(), dateKey: dKey, hasNote: hasN, isToday: (isCurMonth && d === todayDate), isWeekend: (col >= 5) })
+        }
+        while (arr.length % 7 !== 0) arr.push({ day: "", dateKey: "", hasNote: false, isToday: false, isWeekend: false })
+        root.calDays = arr
+    }
+    property bool langOsdOpen: false
+    property string currentLayoutName: "US"
+    property string currentLayoutFull: "ENGLISH"
+
+    Timer {
+        id: langOsdTimer
+        interval: 1200
+        onTriggered: root.langOsdOpen = false
+    }
+
+    // Следим за изменением раскладки Niri через поток событий niri msg event-stream
+    Process {
+        id: niriLangWatcher
+        running: true
+        command: ["sh", "-c", "niri msg -j event-stream | grep --line-buffered KeyboardLayoutSwitched"]
+        stdout: SplitParser {
+            onRead: (data) => {
+                try {
+                    let ev = JSON.parse(data.trim())
+                    if (ev.KeyboardLayoutSwitched !== undefined) {
+                        let idx = ev.KeyboardLayoutSwitched.idx
+                        root.currentLayoutName = (idx === 0) ? "US" : "RU"
+                        root.currentLayoutFull = (idx === 0) ? "ENGLISH" : "РУССКАЯ"
+                        root.langOsdOpen = true
+                        langOsdTimer.restart()
+                    }
+                } catch (e) {}
+            }
+        }
+    }
+    property int batPercent: 39
+    property string batStatus: "От батареи"
+    property string batTimeLeft: "Расчёт..."
+    property string batPower: ""
+
+    Process {
+        id: batInfoProc
+        command: ["/home/glebkudr/.config/quickshell/bat_info.sh"]
+        stdout: SplitParser {
+            onRead: (data) => {
+                let parts = data.trim().split("|")
+                if (parts.length >= 2) {
+                    root.batPercent = parseInt(parts[0]) || 0
+                    let st = parts[1]
+                    root.batStatus = (st === "charging") ? "Заряжается" : ((st === "fully-charged") ? "Заряжен" : "От батареи")
+                    let tm = parts[2] ? parts[2].replace("hours", "ч").replace("hour", "ч").replace("minutes", "мин").replace("minute", "мин") : "Неизвестно"
+                    root.batTimeLeft = tm
+                    root.batPower = parts[3] ? parts[3].replace("W", " Вт") : ""
+                }
+            }
+        }
+    }
+    property string wifiTargetSsid: ""
+    property string wifiPassInput: ""
+    property string wifiStatus: ""
+    property bool wifiConnecting: false
+    property int volumeLevel: 70
+    property bool audioMuted: false
+    ListModel { id: wifiList }
+
+    Process {
+        id: wifiScanProc
+        command: ["/home/glebkudr/.config/quickshell/wifi_scan.sh"]
+stdout: SplitParser {
+onRead: (data) => {
+let parts = data.trim().split("|")
+if (parts.length >= 4) {
+wifiList.append({
+inUse: parts[0] === "*",
+ssid: parts[1],
+signal: parseInt(parts[2]) || 0,
+secure: parts[3] !== "" && parts[3] !== "--"
+})
+}
+}
+}
+}
+
+Process {
+id: wifiConnectProc
+property var cmdArgs: ["echo"]
+command: cmdArgs
+onExited: (code) => {
+root.wifiStatus = (code === 0) ? "Подключено!" : "Ошибка подключения"
+if (code === 0) {
+root.wifiTargetSsid = ""
+root.wifiPassInput = ""
+wifiList.clear()
+wifiScanProc.running = true
+}
+}
+}
+
+Process {
+id: audioGetProc
+command: ["sh", "-c", "wpctl get-volume @DEFAULT_AUDIO_SINK@"]
+stdout: SplitParser {
+onRead: (data) => {
+let s = data.trim()
+root.audioMuted = s.includes("MUTED")
+let m = s.match(/([0-9]+\.[0-9]+)/)
+if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
+}
+}
+}
     property bool unlocking: false
     property bool authError: false
     property string passwordText: ""
@@ -102,15 +281,53 @@ ShellRoot {
         onTriggered: { root.locked = false; root.unlocking = false }
     }
 
-    IpcHandler {
+        IpcHandler {
         target: "shell"
+        function toggleCalendar() {
+            if (!root.locked) {
+                root.dashboardOpen = false; root.wifiOpen = false; root.audioOpen = false; root.batteryOpen = false
+                root.calendarOpen = !root.calendarOpen
+                if (root.calendarOpen) {
+                    let n = new Date()
+                    root.calYear = n.getFullYear(); root.calMonth = n.getMonth()
+                    root.buildCalendar()
+                }
+            }
+        }
         function lock() {
-            root.dashboardOpen = false; root.playerExpanded = false
+            root.dashboardOpen = false; root.wifiOpen = false; root.audioOpen = false; root.calendarOpen = false; root.batteryOpen = false; root.calendarOpen = false; root.calendarOpen = false
             root.passwordText = ""; root.authError = false; root.unlocking = false
             root.statusText = "СИСТЕМА ЗАБЛОКИРОВАНА"; root.locked = true
         }
         function toggleDashboard() {
-            if (!root.locked) root.dashboardOpen = !root.dashboardOpen
+            if (!root.locked) {
+                root.wifiOpen = false; root.audioOpen = false; root.batteryOpen = false; root.calendarOpen = false
+                root.dashboardOpen = !root.dashboardOpen
+            }
+        }
+        function toggleWifi() {
+            if (!root.locked) {
+                root.dashboardOpen = false; root.audioOpen = false; root.batteryOpen = false; root.calendarOpen = false
+                root.wifiOpen = !root.wifiOpen
+                if (root.wifiOpen) {
+                    root.wifiTargetSsid = ""; root.wifiStatus = "Поиск сетей..."
+                    wifiList.clear(); wifiScanProc.running = true
+                }
+            }
+        }
+        function toggleAudio() {
+            if (!root.locked) {
+                root.dashboardOpen = false; root.wifiOpen = false; root.batteryOpen = false; root.calendarOpen = false
+                root.audioOpen = !root.audioOpen
+                if (root.audioOpen) audioGetProc.running = true
+            }
+        }
+        function toggleBattery() {
+            if (!root.locked) {
+                root.dashboardOpen = false; root.wifiOpen = false; root.audioOpen = false; root.calendarOpen = false
+                root.batteryOpen = !root.batteryOpen
+                if (root.batteryOpen) batInfoProc.running = true
+            }
         }
     }
 
@@ -759,7 +976,356 @@ ShellRoot {
         }
     }
 
-    // Оверлей Дашборда
+        // Выпадающее меню Wi-Fi сетей (плавный выезд + крупный шрифт + анимация подключения)
+    PanelWindow {
+        id: wifiWin
+        visible: root.wifiOpen || wifiCard.opacity > 0.01
+        anchors { top: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        margins { top: 38; right: 16 }
+        implicitWidth: 350
+        implicitHeight: 410
+        color: "transparent"
+        focusable: root.wifiOpen
+
+        Keys.onEscapePressed: root.wifiOpen = false
+
+        Rectangle {
+            id: wifiCard
+            anchors.left: parent.left; anchors.right: parent.right
+            height: 396
+            y: root.wifiOpen ? 0 : -24
+            opacity: root.wifiOpen ? 1.0 : 0.0
+            scale: root.wifiOpen ? 1.0 : 0.96
+            radius: 20
+            color: "#f4161a22"
+            border.color: root.wifiConnecting ? "#eceff4" : "#708090"
+            border.width: 1
+            clip: true
+
+            Behavior on y { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
+            Behavior on border.color { ColorAnimation { duration: 250 } }
+
+            // Бегущая полоса сканера при подключении к Wi-Fi
+            Rectangle {
+                visible: root.wifiConnecting
+                height: 3; width: 120; radius: 1.5
+                anchors.top: parent.top
+                color: "#eceff4"
+                SequentialAnimation on x {
+                    running: root.wifiConnecting
+                    loops: Animation.Infinite
+                    NumberAnimation { from: -120; to: 350; duration: 750; easing.type: Easing.InOutQuad }
+                }
+            }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 18
+                spacing: 12
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+                    Text { text: "WI-FI СЕТИ"; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
+                    Text {
+                        text: "↻"
+                        color: scanBtnM.containsMouse ? "#ffffff" : "#a9b7c6"
+                        font.pixelSize: 19
+                        rotation: root.wifiConnecting ? 360 : 0
+                        Behavior on rotation { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
+                        MouseArea {
+                            id: scanBtnM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: { root.wifiStatus = "Сканирование эфира..."; wifiList.clear(); wifiScanProc.running = true }
+                        }
+                    }
+                    Text {
+                        text: "✕"
+                        color: closeWifiM.containsMouse ? "#ffffff" : "#a9b7c6"
+                        font.pixelSize: 16
+                        MouseArea { id: closeWifiM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.wifiOpen = false }
+                    }
+                }
+
+                Rectangle {
+                    visible: root.wifiTargetSsid !== ""
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 84
+                    radius: 14
+                    color: "#1e232d"
+                    border.color: "#8892b0"; border.width: 1
+
+                    ColumnLayout {
+                        anchors.fill: parent; anchors.margins: 12; spacing: 8
+                        Text { text: "Пароль: " + root.wifiTargetSsid; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 13; elide: Text.ElideRight; Layout.fillWidth: true }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Rectangle {
+                                Layout.fillWidth: true; height: 32; radius: 9; color: "#14171d"
+                                TextInput {
+                                    id: wifiPassField
+                                    anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    color: "#ffffff"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 14
+                                    echoMode: TextInput.Password; focus: root.wifiTargetSsid !== ""
+                                    text: root.wifiPassInput; onTextChanged: root.wifiPassInput = text
+                                    onAccepted: {
+                                        root.wifiConnecting = true
+                                        root.wifiStatus = "Подключение к " + root.wifiTargetSsid + "..."
+                                        wifiConnectProc.cmdArgs = ["nmcli", "dev", "wifi", "connect", root.wifiTargetSsid, "password", root.wifiPassInput]
+                                        wifiConnectProc.running = true
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                width: 36; height: 32; radius: 9; color: "#708090"
+                                Text { anchors.centerIn: parent; text: "❯"; color: "#ffffff"; font.pixelSize: 14; font.bold: true }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: wifiPassField.accepted() }
+                            }
+                        }
+                    }
+                }
+
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    spacing: 8
+                    model: wifiList
+
+                    delegate: Rectangle {
+                        width: ListView.view.width
+                        height: 48
+                        radius: 12
+                        color: model.inUse ? "#28303d" : (netItemM.containsMouse ? "#242a37" : "#1e232d")
+                        border.color: model.inUse ? "#eceff4" : (netItemM.containsMouse ? "#708090" : "transparent")
+                        border.width: 1
+                        Behavior on color { ColorAnimation { duration: 160 } }
+                        Behavior on border.color { ColorAnimation { duration: 160 } }
+
+                        MouseArea {
+                            id: netItemM
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (model.inUse || root.wifiConnecting) return
+                                root.wifiConnecting = true
+                                root.wifiStatus = "Подключение к " + model.ssid + "..."
+                                if (!model.secure) {
+                                    wifiConnectProc.cmdArgs = ["nmcli", "dev", "wifi", "connect", model.ssid]
+                                    wifiConnectProc.running = true
+                                } else {
+                                    root.wifiTargetSsid = model.ssid
+                                    root.wifiPassInput = ""
+                                    wifiConnectProc.cmdArgs = ["nmcli", "con", "up", model.ssid]
+                                    wifiConnectProc.running = true
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; spacing: 10
+                            Text { text: model.inUse ? "✓" : "📶"; color: model.inUse ? "#eceff4" : "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 16 }
+                            Text { text: model.ssid; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 14; font.bold: model.inUse; elide: Text.ElideRight; Layout.fillWidth: true }
+                            Text { text: model.secure ? "🔒" : ""; font.pixelSize: 12 }
+                            Text { text: model.signal + "%"; color: "#a9b7c6"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 13; font.bold: true }
+                        }
+                    }
+                }
+
+                Text {
+                    visible: root.wifiStatus !== ""
+                    text: root.wifiStatus
+                    color: root.wifiStatus.startsWith("✓") ? "#eceff4" : (root.wifiStatus.startsWith("✕") ? "#bf616a" : "#a9b7c6")
+                    font.family: "JetBrainsMono Nerd Font"
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+            }
+        }
+    }
+
+    // Выпадающий слайдер громкости (плавный выезд + крупный шрифт)
+    PanelWindow {
+        id: audioWin
+        visible: root.audioOpen || audioCard.opacity > 0.01
+        anchors { top: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        margins { top: 38; right: 16 }
+        implicitWidth: 330
+        implicitHeight: 135
+        color: "transparent"
+        focusable: root.audioOpen
+
+        Keys.onEscapePressed: root.audioOpen = false
+
+        Rectangle {
+            id: audioCard
+            anchors.left: parent.left; anchors.right: parent.right
+            height: 122
+            y: root.audioOpen ? 0 : -24
+            opacity: root.audioOpen ? 1.0 : 0.0
+            scale: root.audioOpen ? 1.0 : 0.96
+            radius: 20
+            color: "#f4161a22"
+            border.color: "#708090"
+            border.width: 1
+
+            Behavior on y { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 18
+                spacing: 14
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    Text { text: "ГРОМКОСТЬ"; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
+                    Text { text: root.audioMuted ? "MUTE" : (root.volumeLevel + "%"); color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15 }
+                    Text {
+                        text: "✕"; color: closeAudM.containsMouse ? "#ffffff" : "#a9b7c6"; font.pixelSize: 16
+                        MouseArea { id: closeAudM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.audioOpen = false }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 14
+
+                    Rectangle {
+                        width: 40; height: 40; radius: 12
+                        color: root.audioMuted ? "#bf616a" : "#1e232d"
+                        Behavior on color { ColorAnimation { duration: 180 } }
+                        Text { anchors.centerIn: parent; text: root.audioMuted ? "🔇" : (root.volumeLevel === 0 ? "🔈" : (root.volumeLevel < 50 ? "🔉" : "🔊")); color: "#eceff4"; font.pixelSize: 18 }
+                        MouseArea {
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.audioMuted = !root.audioMuted
+                                Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        id: volSlider
+                        Layout.fillWidth: true
+                        height: 10; radius: 5; color: "#1e232d"
+
+                        Rectangle {
+                            width: volSlider.width * Math.min(1.0, root.volumeLevel / 100.0)
+                            height: parent.height; radius: 5
+                            color: root.audioMuted ? "#4c566a" : "#eceff4"
+                            Behavior on width { NumberAnimation { duration: 80; easing.type: Easing.OutQuad } }
+                        }
+                        Rectangle {
+                            x: Math.max(0, Math.min(volSlider.width - width, volSlider.width * (root.volumeLevel / 100.0) - width / 2))
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 18; height: 18; radius: 9; color: "#ffffff"
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent; anchors.topMargin: -12; anchors.bottomMargin: -12
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: (mouse) => {
+                                let pct = Math.round(Math.max(0, Math.min(100, (mouse.x / volSlider.width) * 100)))
+                                root.volumeLevel = pct
+                                root.audioMuted = false
+                                Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0"])
+                                Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", pct + "%"])
+                            }
+                            onPositionChanged: (mouse) => {
+                                if (pressed) {
+                                    let pct = Math.round(Math.max(0, Math.min(100, (mouse.x / volSlider.width) * 100)))
+                                    root.volumeLevel = pct
+                                    Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", pct + "%"])
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+// Выпадающая карточка батареи (плавный выезд + анимированная шкала + оставшееся время)
+PanelWindow {
+id: batWin
+visible: root.batteryOpen || batCard.opacity > 0.01
+anchors { top: true; right: true }
+exclusionMode: ExclusionMode.Ignore
+        margins { top: 38; right: 16 }
+implicitWidth: 320
+implicitHeight: 165
+color: "transparent"
+focusable: root.batteryOpen
+
+Keys.onEscapePressed: root.batteryOpen = false
+
+Rectangle {
+id: batCard
+anchors.left: parent.left; anchors.right: parent.right
+height: 150
+y: root.batteryOpen ? 0 : -24
+opacity: root.batteryOpen ? 1.0 : 0.0
+scale: root.batteryOpen ? 1.0 : 0.96
+radius: 20
+color: "#f4161a22"
+border.color: "#708090"
+border.width: 1
+
+Behavior on y { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
+Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+Behavior on scale { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
+
+ColumnLayout {
+anchors.fill: parent
+anchors.margins: 18
+spacing: 12
+
+RowLayout {
+Layout.fillWidth: true
+spacing: 10
+Text { text: "БАТАРЕЯ"; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
+Text { text: root.batPercent + "%"; color: root.batPercent <= 20 ? "#bf616a" : "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15 }
+Text {
+text: "✕"; color: closeBatM.containsMouse ? "#ffffff" : "#a9b7c6"; font.pixelSize: 16
+MouseArea { id: closeBatM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.batteryOpen = false }
+}
+}
+
+// Анимированная шкала заряда
+Rectangle {
+Layout.fillWidth: true
+height: 12; radius: 6; color: "#1e232d"
+
+Rectangle {
+width: parent.width * Math.min(1.0, Math.max(0.05, root.batPercent / 100.0))
+height: parent.height; radius: 6
+color: root.batStatus === "Заряжается" ? "#a3be8c" : (root.batPercent <= 20 ? "#bf616a" : "#eceff4")
+Behavior on width { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
+}
+}
+
+// Статус и оставшееся время в часах и минутах
+RowLayout {
+Layout.fillWidth: true
+Text { text: root.batStatus + (root.batPower !== "" ? " (" + root.batPower + ")" : ""); color: "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12; Layout.fillWidth: true }
+Text { text: "⏳ " + root.batTimeLeft; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 13 }
+}
+}
+}
+}
+
+// Оверлей Дашборда
+
+
+
     PanelWindow {
         visible: root.dashboardOpen && !root.locked
         anchors { top: true; bottom: true; left: true; right: true }
@@ -777,7 +1343,251 @@ ShellRoot {
         }
     }
 
+        // Выпадающий широкий Календарь с отметками и напоминаниями на русском
+    PanelWindow {
+        id: calWin
+        visible: root.calendarOpen || calCard.opacity > 0.01
+        anchors { top: true }
+        exclusionMode: ExclusionMode.Ignore
+        margins { top: 38 }
+        implicitWidth: 440
+        implicitHeight: root.selectedDateKey !== "" ? 505 : 395
+        color: "transparent"
+        focusable: root.calendarOpen
+
+        Keys.onEscapePressed: { root.calendarOpen = false; root.selectedDateKey = "" }
+
+        Rectangle {
+            id: calCard
+            anchors.left: parent.left; anchors.right: parent.right
+            height: root.selectedDateKey !== "" ? 490 : 380
+            y: root.calendarOpen ? 0 : -24
+            opacity: root.calendarOpen ? 1.0 : 0.0
+            scale: root.calendarOpen ? 1.0 : 0.94
+            transformOrigin: Item.Top
+            radius: 20
+            color: "#f4161a22"
+            border.color: "#708090"
+            border.width: 1
+            clip: true
+
+            Behavior on height { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 22
+                spacing: 14
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    Rectangle {
+                        width: 34; height: 34; radius: 10
+                        color: prevMonM.containsMouse ? "#28303d" : "#1e232d"
+                        Text { anchors.centerIn: parent; text: "◀"; color: "#eceff4"; font.pixelSize: 13 }
+                        MouseArea {
+                            id: prevMonM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (root.calMonth === 0) { root.calMonth = 11; root.calYear -= 1 }
+                                else root.calMonth -= 1
+                                root.buildCalendar()
+                            }
+                        }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        text: root.calHeaderTitle
+                        color: "#eceff4"
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.bold: true
+                        font.pixelSize: 16
+                        MouseArea {
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                let n = new Date()
+                                root.calYear = n.getFullYear(); root.calMonth = n.getMonth()
+                                root.buildCalendar()
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 34; height: 34; radius: 10
+                        color: nextMonM.containsMouse ? "#28303d" : "#1e232d"
+                        Text { anchors.centerIn: parent; text: "▶"; color: "#eceff4"; font.pixelSize: 13 }
+                        MouseArea {
+                            id: nextMonM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (root.calMonth === 11) { root.calMonth = 0; root.calYear += 1 }
+                                else root.calMonth += 1
+                                root.buildCalendar()
+                            }
+                        }
+                    }
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 7
+                    columnSpacing: 6
+
+                    Repeater {
+                        model: ["ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС"]
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            text: modelData
+                            color: index >= 5 ? "#a9b7c6" : "#8892b0"
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.bold: true
+                            font.pixelSize: 12
+                        }
+                    }
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 245
+                    columns: 7
+                    columnSpacing: 6
+                    rowSpacing: 6
+
+                    Repeater {
+                        model: root.calDays
+                        Rectangle {
+                            property bool isSelected: modelData.dateKey !== "" && modelData.dateKey === root.selectedDateKey
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: 10
+                            color: modelData.isToday ? "#eceff4" : (isSelected ? "#323b4b" : (modelData.day !== "" && dayM.containsMouse ? "#28303d" : (modelData.day !== "" ? "#1e232d" : "transparent")))
+                            border.color: isSelected && !modelData.isToday ? "#eceff4" : (modelData.hasNote && !modelData.isToday ? "#708090" : "transparent")
+                            border.width: 1
+                            Behavior on color { ColorAnimation { duration: 150 } }
+
+                            MouseArea {
+                                id: dayM
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                enabled: modelData.day !== ""
+                                cursorShape: modelData.day !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: {
+                                    if (root.selectedDateKey === modelData.dateKey) {
+                                        root.selectedDateKey = ""
+                                    } else {
+                                        root.selectedDateKey = modelData.dateKey
+                                        let monthsGen = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
+                                        root.selectedDateLabel = modelData.day + " " + monthsGen[root.calMonth] + " " + root.calYear
+                                        root.noteDraftText = (root.calNotes && root.calNotes[modelData.dateKey]) ? root.calNotes[modelData.dateKey] : ""
+                                    }
+                                }
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                anchors.verticalCenterOffset: modelData.hasNote ? -3 : 0
+                                text: modelData.day
+                                color: modelData.isToday ? "#14171d" : (modelData.isWeekend ? "#a9b7c6" : "#eceff4")
+                                font.family: "JetBrainsMono Nerd Font"
+                                font.bold: modelData.isToday || modelData.hasNote
+                                font.pixelSize: 14
+                            }
+
+                            // Точка-индикатор заметки под числом
+                            Rectangle {
+                                visible: modelData.hasNote
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: 5
+                                width: 5; height: 5; radius: 2.5
+                                color: modelData.isToday ? "#14171d" : "#eceff4"
+                            }
+                        }
+                    }
+                }
+
+                // Панель добавления/редактирования заметки на выбранный день
+                Rectangle {
+                    visible: root.selectedDateKey !== ""
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 94
+                    radius: 14
+                    color: "#1e232d"
+                    border.color: "#708090"
+                    border.width: 1
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        spacing: 8
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { text: "📌 " + root.selectedDateLabel; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 12; Layout.fillWidth: true }
+                            Text {
+                                text: "✕"; color: "#8892b0"; font.pixelSize: 13
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.selectedDateKey = "" }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Rectangle {
+                                Layout.fillWidth: true; height: 34; radius: 9; color: "#14171d"
+                                TextInput {
+                                    id: noteInputField
+                                    anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    color: "#ffffff"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 13
+                                    focus: root.selectedDateKey !== ""
+                                    text: root.noteDraftText
+                                    onTextChanged: root.noteDraftText = text
+                                    onAccepted: saveNoteBtnM.clicked(null)
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "Введите напоминание..."
+                                        color: "#4c566a"
+                                        font.family: "JetBrainsMono Nerd Font"
+                                        font.pixelSize: 12
+                                        visible: noteInputField.text.length === 0
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                width: 38; height: 34; radius: 9; color: "#708090"
+                                Text { anchors.centerIn: parent; text: "✓"; color: "#ffffff"; font.bold: true; font.pixelSize: 15 }
+                                MouseArea {
+                                    id: saveNoteBtnM; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        saveNoteProc.cmdArgs = ["python3", "/home/glebkudr/.config/quickshell/cal_notes.py", "set", root.selectedDateKey, root.noteDraftText]
+                                        saveNoteProc.running = true
+                                        let n = new Date()
+                                        let todayStr = n.getFullYear() + "-" + ((n.getMonth()+1)<10?"0":"") + (n.getMonth()+1) + "-" + (n.getDate()<10?"0":"") + n.getDate()
+                                        if (root.selectedDateKey === todayStr && root.noteDraftText.trim() !== "") {
+                                            Quickshell.execDetached(["notify-send", "📅 Напоминание на сегодня", root.noteDraftText.trim()])
+                                        }
+                                        root.selectedDateKey = ""
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Экран блокировки Wayland
+
     WlSessionLock {
         id: sessionLock
         locked: root.locked

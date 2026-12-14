@@ -10,7 +10,8 @@
         "niri/workspaces"
     ],
     "modules-center": [
-        "clock"
+        "clock",
+        "custom/date"
     ],
     "modules-right": [
         "tray",
@@ -23,21 +24,24 @@
         "format": "{index}"
     },
     "clock": {
-        "format": "  {:%H:%M     %a, %d %b}",
-        "tooltip-format": "<tt><small>{calendar}</small></tt>"
+        "format": "  {:%H:%M}",
+        "tooltip": false
     },
     "tray": {
         "icon-size": 16,
         "spacing": 8
     },
     "niri/language": {
-        "format": "  {short}"
+        "format": "  {short}",
+        "on-click": "niri msg action switch-layout next"
     },
     "network": {
         "format-wifi": "  {essid}",
         "format-ethernet": "    LAN",
         "format-disconnected": "    Нет сети",
-        "tooltip-format": "{ifname}: {ipaddr}/{cidr} ({signalStrength}%)"
+        "tooltip-format": "{ifname}: {ipaddr}/{cidr} ({signalStrength}%)",
+        "on-click": "quickshell ipc call shell toggleWifi",
+        "tooltip-format-wifi": "{essid} ({signalStrength}%) — Нажмите для выбора сети"
     },
     "pulseaudio": {
         "format": "{icon}  {volume}%",
@@ -49,7 +53,8 @@
                 ""
             ]
         },
-        "on-click": "pavucontrol"
+        "on-click": "quickshell ipc call shell toggleAudio",
+        "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
     },
     "battery": {
         "states": {
@@ -64,6 +69,15 @@
             "",
             "",
             ""
-        ]
+        ],
+        "format-time": "{H} ч {M} мин",
+        "tooltip-format": "Осталось: {time} ({capacity}%)",
+        "on-click": "quickshell ipc call shell toggleBattery"
+    },
+    "custom/date": {
+        "exec": "LC_TIME=en_US.UTF-8 date +\"  %a, %d %b\"",
+        "interval": 60,
+        "tooltip": false,
+        "on-click": "quickshell ipc call shell toggleCalendar"
     }
 }
