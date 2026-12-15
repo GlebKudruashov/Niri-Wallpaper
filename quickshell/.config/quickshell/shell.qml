@@ -95,7 +95,7 @@ ShellRoot {
     property string pendingThemeId: ""
     Timer {
         id: themeApplyDebounce
-        interval: 350
+        interval: 120
         repeat: false
         onTriggered: {
             applyThemeProc.cmdArgs = ["python3", "/home/glebkudr/.config/quickshell/apply_theme.py", root.pendingThemeId]
@@ -112,7 +112,7 @@ ShellRoot {
         root.themeAccentBright = item.bright
         root.themeAvatar = item.avatar
 
-        let nextBack = item.wall.replace("/wall.jpg", "/backdrop.jpg")
+        let nextBack = item.wall.replace(/\/wall\.[a-zA-Z0-9]+$/, "/backdrop.jpg")
         if (!root.useLayerB) {
             root.wallSrcB = item.wall
             root.backSrcB = nextBack

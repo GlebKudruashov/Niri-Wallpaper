@@ -13,9 +13,13 @@ size = 11.5
 program = "/usr/bin/fish"
 
 [colors.primary]
-background = "#14171d"
-foreground = "#d8dee9"
+background = "#150d10"
+foreground = "#f4d6d9"
 
 [colors.cursor]
 text = "#14171d"
 cursor = "#e06c75"
+
+[colors.selection]
+text = "#ffffff"
+background = "#bf616a"

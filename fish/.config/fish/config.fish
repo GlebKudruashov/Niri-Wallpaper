@@ -14,3 +14,9 @@ function fish_prompt
     echo -n "└─❯ "
     set_color normal
 end
+
+function __on_theme_change --on-signal USR1
+    clear
+    fastfetch
+    commandline -f repaint
+end

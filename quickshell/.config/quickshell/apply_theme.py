@@ -2,145 +2,94 @@ import sys, json, subprocess, re
 from pathlib import Path
 
 THEMES = {
-    "1_mecha_grey": {
-        "name": "Mecha Grey",
-        "accent": "#708090",
-        "accent_bright": "#a9b7c6",
-        "bg": "#161a22"
-    },
-    "2_crimson_eclipse": {
-        "name": "Crimson Eclipse",
-        "accent": "#bf616a",
-        "accent_bright": "#e06c75",
-        "bg": "#1d1316"
-    },
-    "3_arctic_frost": {
-        "name": "Arctic Frost",
-        "accent": "#81a1c1",
-        "accent_bright": "#88c0d0",
-        "bg": "#151b24"
-    },
-    "4_sand_king": {
-        "name": "Sand King",
-        "accent": "#c88a4b",
-        "accent_bright": "#ebcb8b",
-        "bg": "#1e1812"
-    },
-    "5_emerald_woods": {
-        "name": "Emerald Woods",
-        "accent": "#3d8b68",
-        "accent_bright": "#8fbcbb",
-        "bg": "#121c18"
-    }
+    "1_mecha_grey": {"name": "Mecha Grey", "accent": "#708090", "accent_bright": "#a9b7c6", "bg": "#161a22", "ff_key": "light_white", "ff_title": "white", "ff_sep": "bright_black"},
+    "2_crimson_eclipse": {"name": "Crimson Eclipse", "accent": "#bf616a", "accent_bright": "#e06c75", "bg": "#150d10", "ff_key": "red", "ff_title": "light_red", "ff_sep": "red"},
+    "3_arctic_frost": {"name": "Arctic Frost", "accent": "#81a1c1", "accent_bright": "#88c0d0", "bg": "#151b24", "ff_key": "cyan", "ff_title": "light_cyan", "ff_sep": "cyan"},
+    "4_sand_king": {"name": "Sand King", "accent": "#c88a4b", "accent_bright": "#ebcb8b", "bg": "#1e1812", "ff_key": "yellow", "ff_title": "light_yellow", "ff_sep": "yellow"},
+    "5_emerald_woods": {"name": "Emerald Woods", "accent": "#3d8b68", "accent_bright": "#8fbcbb", "bg": "#121c18", "ff_key": "green", "ff_title": "light_green", "ff_sep": "green"}
 }
 
 def find_media(folder: Path, stem: str) -> str:
     for ext in ["gif", "webp", "png", "jpg", "jpeg"]:
         cand = folder / f"{stem}.{ext}"
-        if cand.exists():
-            return str(cand)
+        if cand.exists(): return str(cand)
     return str(folder / f"{stem}.jpg")
 
-tid = sys.argv[1] if len(sys.argv) > 1 else "1_mecha_grey"
-if tid not in THEMES:
-    tid = "1_mecha_grey"
-
+tid = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in THEMES else "1_mecha_grey"
 t = THEMES[tid]
 tdir = Path.home() / "Pictures/themes" / tid
-wall = find_media(tdir, "wall")
-backdrop = find_media(tdir, "backdrop")
-avatar = find_media(tdir, "avatar")
+wall, backdrop, avatar = find_media(tdir, "wall"), find_media(tdir, "backdrop"), find_media(tdir, "avatar")
 
-state_file = Path.home() / ".config/quickshell/current_theme.json"
-state_file.write_text(json.dumps({
-    "id": tid,
-    "name": t["name"],
-    "accent": t["accent"],
-    "accentBright": t["accent_bright"],
-    "bg": t["bg"],
-    "wall": wall,
-    "backdrop": backdrop,
-    "avatar": avatar
+(Path.home() / ".config/quickshell/current_theme.json").write_text(json.dumps({
+    "id": tid, "name": t["name"], "accent": t["accent"], "accentBright": t["accent_bright"],
+    "bg": t["bg"], "wall": wall, "backdrop": backdrop, "avatar": avatar
 }, ensure_ascii=False, indent=2))
 
-# Убираем резкий swaybg, так как обои теперь плавно меняет сам Quickshell
-subprocess.run(["pkill", "-9", "swaybg"], stderr=subprocess.DEVNULL)
+hex_c = t["accent"].lstrip("#")
+r, g, b = int(hex_c[0:2], 16), int(hex_c[2:4], 16), int(hex_c[4:6], 16)
+acc, br, bg = t["accent"], t["accent_bright"], t["bg"]
 
-# Обновляем Waybar CSS
 waybar_css = Path.home() / ".config/waybar/style.css"
 if waybar_css.exists():
     css = waybar_css.read_text()
-    css = re.sub(r"rgba\(112,\s*128,\s*144,\s*0\.35\)", t["accent"], css)
-    css = re.sub(r"#a9b7c6|#e06c75|#88c0d0|#ebcb8b|#8fbcbb", t["accent_bright"], css)
-    css = re.sub(r"#708090|#bf616a|#81a1c1|#c88a4b|#3d8b68", t["accent"], css)
-    
-    css = re.sub(r"#workspaces button\.active,\s*#workspaces button\.focused\s*\{[^}]*\}",
-                 f"#workspaces button.active, #workspaces button.focused {{ background-color: {t['accent']}; border: 1px solid {t['accent_bright']}; color: #ffffff; }}",
-                 css)
-
+    css = re.sub(r"rgba\(\d+,\s*\d+,\s*\d+,\s*0\.45\)", f"rgba({r}, {g}, {b}, 0.45)", css)
+    css = re.sub(r"#a9b7c6|#e06c75|#88c0d0|#ebcb8b|#8fbcbb", br, css)
+    css = re.sub(r"#708090|#bf616a|#81a1c1|#c88a4b|#3d8b68", acc, css)
+    css = re.sub(r"#workspaces button\.active,\s*#workspaces button\.focused\s*\{[^}]*\}", f"#workspaces button.active, #workspaces button.focused {{ background-color: rgba({r}, {g}, {b}, 0.65); border: 1px solid {br}; color: #ffffff; }}", css)
     waybar_css.write_text(css)
     subprocess.run(["pkill", "-SIGUSR2", "waybar"], stderr=subprocess.DEVNULL)
 
-# Обновляем рамку Niri
 niri_cfg = Path.home() / ".config/niri/config.kdl"
 if niri_cfg.exists():
-    nk = niri_cfg.read_text()
-    accent_br = t["accent_bright"]
-    nk = re.sub(r"active-color\s+\"#[0-9a-fA-F]{6}\"", f"active-color \"{accent_br}\"", nk)
-    niri_cfg.write_text(nk)
+    niri_cfg.write_text(re.sub(r"active-color\s+\"#[0-9a-fA-F]{6}\"", f"active-color \"{br}\"", niri_cfg.read_text()))
 
-
-# 6. Обновляем активный рабочий стол в Waybar (rgba фон и рамку)
-if waybar_css.exists():
-    css = waybar_css.read_text()
-    hex_c = t["accent"].lstrip("#")
-    r, g, b = int(hex_c[0:2], 16), int(hex_c[2:4], 16), int(hex_c[4:6], 16)
-    css = re.sub(r"rgba\(\d+,\s*\d+,\s*\d+,\s*0\.35\)", f"rgba({r}, {g}, {b}, 0.45)", css)
-    css = re.sub(r"rgba\(\d+,\s*\d+,\s*\d+,\s*0\.45\)", f"rgba({r}, {g}, {b}, 0.45)", css)
-    
-    css = re.sub(r"#workspaces button\.active,\s*#workspaces button\.focused\s*\{[^}]*\}",
-                 f"#workspaces button.active, #workspaces button.focused {{ background-color: {t['accent']}; border: 1px solid {t['accent_bright']}; color: #ffffff; }}",
-                 css)
-
-    waybar_css.write_text(css)
-    subprocess.run(["pkill", "-SIGUSR2", "waybar"], stderr=subprocess.DEVNULL)
-
-# 7. Обновляем акцентные цвета в меню питания wlogout (~/.config/wlogout/style.css)
 wlogout_css = Path.home() / ".config/wlogout/style.css"
 if wlogout_css.exists():
     wc = wlogout_css.read_text()
-    wc = re.sub(r"#[0-9a-fA-F]{6}", lambda m: t["accent_bright"] if m.group(0).lower() in ["#cba6f7", "#b4befe", "#89b4fa", "#a9b7c6", "#e06c75", "#88c0d0", "#ebcb8b", "#8fbcbb"] else m.group(0), wc)
-    wc = re.sub(r"border-color:\s*#[0-9a-fA-F]{6};", f"border-color: {t['accent_bright']};", wc)
-    wlogout_css.write_text(wc)
-
-
-# 7. Красим wlogout (style.css и SVG-иконки) в цвета активной темы
-wlogout_css = Path.home() / ".config/wlogout/style.css"
-if wlogout_css.exists():
-    wc = wlogout_css.read_text()
-    hex_c = t["accent"].lstrip("#")
-    r, g, b = int(hex_c[0:2], 16), int(hex_c[2:4], 16), int(hex_c[4:6], 16)
-    wc = re.sub(r"border:\s*1px solid #[0-9a-fA-F]{6};", f"border: 1px solid {t['accent']};", wc)
-    wc = re.sub(r"border:\s*2px solid #[0-9a-fA-F]{6};", f"border: 2px solid {t['accent_bright']};", wc)
+    wc = re.sub(r"border:\s*1px solid #[0-9a-fA-F]{6};", f"border: 1px solid {acc};", wc)
+    wc = re.sub(r"border:\s*2px solid #[0-9a-fA-F]{6};", f"border: 2px solid {br};", wc)
     wc = re.sub(r"background-color:\s*rgba\(\d+,\s*\d+,\s*\d+,\s*0\.28\);", f"background-color: rgba({r}, {g}, {b}, 0.28);", wc)
     wlogout_css.write_text(wc)
 
 wlogout_icons = Path.home() / ".config/wlogout/icons"
 if wlogout_icons.exists():
-    accent_br = t["accent_bright"]
     for svg in wlogout_icons.glob("*.svg"):
         st = svg.read_text()
-        st = re.sub(r'fill="(?!none)[^"]+"', f'fill="{accent_br}"', st)
-        st = re.sub(r'stroke="(?!none)[^"]+"', f'stroke="{accent_br}"', st)
+        st = re.sub(r"fill=\"(?!none)[^\"]+\"", f"fill=\"{br}\"", st)
+        st = re.sub(r"stroke=\"(?!none)[^\"]+\"", f"stroke=\"{br}\"", st)
         svg.write_text(st)
 
-print(json.dumps({
-    "id": tid,
-    "name": t["name"],
-    "accent": t["accent"],
-    "accentBright": t["accent_bright"],
-    "bg": t["bg"],
-    "wall": wall,
-    "backdrop": backdrop,
-    "avatar": avatar
-}, ensure_ascii=False))
+ala_cfg = Path.home() / ".config/alacritty/alacritty.toml"
+if ala_cfg.exists():
+    ac = ala_cfg.read_text()
+    fg = "#f4d6d9" if tid == "2_crimson_eclipse" else "#eceff4"
+    ac = re.sub(r"(?m)^background\s*=\s*\"#[0-9a-fA-F]{6}\"", f"background = \"{bg}\"", ac)
+    ac = re.sub(r"(?m)^foreground\s*=\s*\"#[0-9a-fA-F]{6}\"", f"foreground = \"{fg}\"", ac)
+    ac = re.sub(r"(?m)^cursor\s*=\s*\"#[0-9a-fA-F]{6}\"", f"cursor = \"{br}\"", ac)
+    if "[colors.selection]" not in ac:
+        ac += f"\n[colors.selection]\ntext = \"#ffffff\"\nbackground = \"{acc}\"\n"
+    else:
+        ac = re.sub(r"(\[colors\.selection\][^\[]*background\s*=\s*\")#[0-9a-fA-F]{6}(\")", rf"\g<1>{acc}\g<2>", ac)
+    ala_cfg.write_text(ac)
+
+f_acc, f_br = acc.lstrip("#"), br.lstrip("#")
+subprocess.run(["fish", "-c", f"set -U fish_color_command {f_br}; set -U fish_color_param {f_br}; set -U fish_color_cwd {f_br}; set -U fish_color_host {f_acc}; set -U fish_color_user {f_br}; set -U fish_color_autosuggestion {f_acc}"], stderr=subprocess.DEVNULL)
+
+ff_cfg = Path.home() / ".config/fastfetch/config.jsonc"
+if ff_cfg.exists():
+    fc = ff_cfg.read_text()
+    ff_txt = tdir / "fastfetch.txt"
+    if tid != "1_mecha_grey" and ff_txt.exists():
+        fc = re.sub(r"(\"type\"\s*:\s*\")[^\"]+(\")", r"\g<1>file-raw\g<2>", fc, count=1)
+        fc = re.sub(r"(\"source\"\s*:\s*\")[^\"]+(\")", rf"\g<1>{ff_txt}\g<2>", fc, count=1)
+    else:
+        fc = re.sub(r"(\"type\"\s*:\s*\")[^\"]+(\")", r"\g<1>command-raw\g<2>", fc, count=1)
+        fc = re.sub(r"(\"source\"\s*:\s*\")[^\"]+(\")", r"\g<1>/home/glebkudr/.cargo/bin/pokeget machamp --hide-name\g<2>", fc, count=1)
+    fc = re.sub(r"(\"display\"\s*:\s*\{\s*\"separator\"\s*:\s*\")[^\"]+(\")", r"\g<1> ➔ \g<2>", fc, count=1)
+    k_c, t_c, s_c = t["ff_key"], t["ff_title"], t["ff_sep"]
+    c_obj = f"\"color\": {{\n      \"keys\": \"{k_c}\",\n      \"title\": \"{t_c}\",\n      \"output\": \"white\",\n      \"separator\": \"{s_c}\"\n    }}"
+    fc = re.sub(r"\"color\"\s*:\s*\{[^}]+\}", c_obj, fc, count=1)
+    ff_cfg.write_text(fc)
+    subprocess.run(["pkill", "-USR1", "fish"], stderr=subprocess.DEVNULL)
+
+print(json.dumps({"id": tid, "name": t["name"], "accent": acc, "accentBright": br, "bg": bg, "wall": wall, "backdrop": backdrop, "avatar": avatar}, ensure_ascii=False))

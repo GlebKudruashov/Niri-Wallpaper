@@ -1,0 +1,8 @@
+# This file contains fish universal variable definitions.
+# VERSION: 3.0
+SETUVAR fish_color_autosuggestion:bf616a
+SETUVAR fish_color_command:e06c75
+SETUVAR fish_color_cwd:e06c75
+SETUVAR fish_color_host:bf616a
+SETUVAR fish_color_param:e06c75
+SETUVAR fish_color_user:e06c75
