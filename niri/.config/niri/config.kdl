@@ -452,6 +452,7 @@ binds {
     Ctrl+Shift+S { screenshot; } 
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; } 
     Mod+A hotkey-overlay-title="Tactical Dashboard" { spawn "quickshell" "ipc" "call" "shell" "toggleDashboard"; }
+    Mod+E hotkey-overlay-title="ASCII Eye" { spawn "env" "ASCIIEYE_CONFIG=/home/glebkudr/.config/asciieye/theme.ini" "/home/glebkudr/.cargo/bin/asciieye"; }
     Mod+Shift+W hotkey-overlay-title="Theme Carousel" { spawn "quickshell" "ipc" "call" "shell" "toggleThemeWheel"; }
     Mod+X hotkey-overlay-title="Power Menu: wlogout" { spawn "wlogout"; }
     Mod+Shift+E { quit; }

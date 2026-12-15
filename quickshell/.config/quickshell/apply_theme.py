@@ -92,4 +92,37 @@ if ff_cfg.exists():
     ff_cfg.write_text(fc)
     subprocess.run(["pkill", "-USR1", "fish"], stderr=subprocess.DEVNULL)
 
+
+# 7. Синхронизация ASCII Eye (~/.config/asciieye/theme.ini)
+eye_cfg = {
+    "1_mecha_grey":      (3, "#8896a6", "#a9b7c6", "#708090", "#050608", "#eceff4"),
+    "2_crimson_eclipse": (0, "#bf616a", "#e06c75", "#9e3b44", "#080305", "#ffd6da"),
+    "3_arctic_frost":    (2, "#81a1c1", "#88c0d0", "#5e81ac", "#04070d", "#e5f4fa"),
+    "4_sand_king":       (5, "#c88a4b", "#ebcb8b", "#a36a32", "#0a0704", "#fff0d4"),
+    "5_emerald_woods":   (1, "#3d8b68", "#8fbcbb", "#2b6e50", "#040a07", "#d8f5e8"),
+}.get(tid, (3, "#8896a6", "#a9b7c6", "#708090", "#050608", "#eceff4"))
+
+eye_dir = Path.home() / ".config/asciieye"
+eye_dir.mkdir(parents=True, exist_ok=True)
+ini_file = eye_dir / "theme.ini"
+ini_lines = [
+    f"ui.theme = {eye_cfg[0]}",
+    "ui.visible = false",
+    "ui.autosave = false",
+    "env.mix = 1.0",
+    "iris.mix = 1.0",
+    "vein.amt = 1.0",
+    f"env = {eye_cfg[1]}",
+    f"iris = {eye_cfg[2]}",
+    f"vein.col = {eye_cfg[3]}",
+    f"bg = {eye_cfg[4]}",
+    f"pat.col = {eye_cfg[2]}",
+    f"seal.col = {eye_cfg[5]}",
+]
+ini_file.write_text(chr(10).join(ini_lines) + chr(10))
+
+if subprocess.run(["pgrep", "-x", "asciieye"], stdout=subprocess.DEVNULL).returncode == 0:
+    subprocess.run(["pkill", "-x", "asciieye"], stderr=subprocess.DEVNULL)
+    subprocess.Popen(["env", f"ASCIIEYE_CONFIG={ini_file}", "/home/glebkudr/.cargo/bin/asciieye"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 print(json.dumps({"id": tid, "name": t["name"], "accent": acc, "accentBright": br, "bg": bg, "wall": wall, "backdrop": backdrop, "avatar": avatar}, ensure_ascii=False))
