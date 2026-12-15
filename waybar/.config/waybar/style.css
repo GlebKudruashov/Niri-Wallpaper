@@ -20,7 +20,7 @@ window#waybar {
 #pulseaudio,
 #battery {
     background-color: rgba(24, 28, 35, 0.82);
-    border: 1px solid #bf616a;
+    border: 1px solid #708090;
     padding: 4px 12px;
     margin: 0 2px;
     color: #d8dee9;
@@ -56,25 +56,25 @@ window#waybar {
 }
 
 #battery.warning:not(.charging) {
-    color: #e06c75;
+    color: #a9b7c6;
 }
 
 #battery.critical:not(.charging) {
-    color: #bf616a;
+    color: #708090;
 }
 
 #network.disconnected,
 #pulseaudio.muted {
-    color: #bf616a;
+    color: #708090;
 }
 
-#custom-clock, #custom-date { background-color: rgba(22, 26, 34, 0.88); color: #eceff4; padding: 0 10px; margin: 0 3px; border-radius: 14px; border: 1px solid #bf616a; }
-#custom-clock:hover, #custom-date:hover { background-color: rgba(34, 40, 52, 0.95); border-color: #e06c75; }
+#custom-clock, #custom-date { background-color: rgba(22, 26, 34, 0.88); color: #eceff4; padding: 0 10px; margin: 0 3px; border-radius: 14px; border: 1px solid #708090; }
+#custom-clock:hover, #custom-date:hover { background-color: rgba(34, 40, 52, 0.95); border-color: #a9b7c6; }
 
-#bluetooth { background-color: rgba(22, 26, 34, 0.88); color: #eceff4; padding: 0 11px; margin: 0 3px; border-radius: 14px; border: 1px solid #bf616a; }
+#bluetooth { background-color: rgba(22, 26, 34, 0.88); color: #eceff4; padding: 0 11px; margin: 0 3px; border-radius: 14px; border: 1px solid #708090; }
 #bluetooth.off, #bluetooth.disabled { color: #647080; }
-#bluetooth:hover { background-color: rgba(34, 40, 52, 0.95); border-color: #e06c75; }
+#bluetooth:hover { background-color: rgba(34, 40, 52, 0.95); border-color: #a9b7c6; }
 
 
 
-#workspaces button.active, #workspaces button.focused { background-color: rgba(191, 97, 106, 0.65); border: 1px solid #e06c75; color: #ffffff; }
+#workspaces button.active, #workspaces button.focused { background-color: rgba(112, 128, 144, 0.65); border: 1px solid #a9b7c6; color: #ffffff; }

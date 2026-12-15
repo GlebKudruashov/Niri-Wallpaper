@@ -72,13 +72,13 @@ layout {
     focus-ring {
 	//off
 	width 5
-	inactive-color "#e06c75"
+	inactive-color "#a9b7c6"
 	active-gradient from="#708090" to="#A9A9A9" angle=135
     }
     border {
         off
         width 5
-	inactive-color "#e06c75"
+	inactive-color "#a9b7c6"
         active-gradient	from="#708090" to="#A9A9A9" angle=135
 	urgent-color "DCDCDC"
     }
