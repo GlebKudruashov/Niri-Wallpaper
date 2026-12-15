@@ -9,7 +9,7 @@ window {
 button {
     color: #eceff4;
     background-color: rgba(28, 20, 24, 0.88);
-    border: 1px solid #708090;
+    border: 1px solid #bf616a;
     border-radius: 20px;
     margin: 12px;
     background-repeat: no-repeat;
@@ -18,8 +18,8 @@ button {
     transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 button:focus, button:active, button:hover {
-    background-color: rgba(112, 128, 144, 0.28);
-    border: 2px solid #a9b7c6;
+    background-color: rgba(191, 97, 106, 0.28);
+    border: 2px solid #e06c75;
     outline-style: none;
 }
 #lock { background-image: image(url("/home/glebkudr/.config/wlogout/icons/lock.svg")); }
