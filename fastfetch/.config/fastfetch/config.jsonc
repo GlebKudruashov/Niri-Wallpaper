@@ -3,7 +3,7 @@
 
   "logo": {
     "type": "file-raw",
-    "source": "/home/glebkudr/Pictures/themes/2_crimson_eclipse/fastfetch.txt",
+    "source": "/home/glebkudr/Pictures/themes/3_arctic_frost/fastfetch.txt",
     "padding": {
       "top": 1,
       "right": 3
@@ -14,10 +14,10 @@
   "display": {
     "separator": " ➔ ",
     "color": {
-      "keys": "red",
-      "title": "light_red",
+      "keys": "cyan",
+      "title": "light_cyan",
       "output": "white",
-      "separator": "red"
+      "separator": "cyan"
     }
   },
   "modules": [
