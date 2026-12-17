@@ -125,4 +125,58 @@ if subprocess.run(["pgrep", "-x", "asciieye"], stdout=subprocess.DEVNULL).return
     subprocess.run(["pkill", "-x", "asciieye"], stderr=subprocess.DEVNULL)
     subprocess.Popen(["env", f"ASCIIEYE_CONFIG={ini_file}", "/home/glebkudr/.cargo/bin/asciieye"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+# 8. Синхронизация темы Obsidian (cssTheme в appearance.json + CSS-сниппет fedora-dynamic-theme.css)
+obs_theme_map = {
+    "1_mecha_grey": "Atom",
+    "2_crimson_eclipse": "ITS Theme",
+    "3_arctic_frost": "Obsidian Nord",
+    "4_sand_king": "ITS Theme",
+    "5_emerald_woods": "Obsidian Nord",
+}
+obs_community = obs_theme_map.get(tid, "Atom")
+
+obs_css = f"""body.theme-dark, .theme-dark {{
+  --background-primary: {bg} !important;
+  --background-primary-alt: {bg} !important;
+  --background-secondary: {bg} !important;
+  --background-secondary-alt: {bg} !important;
+  --interactive-accent: {acc} !important;
+  --interactive-accent-hover: {br} !important;
+  --text-accent: {br} !important;
+  --text-accent-hover: #ffffff !important;
+  --caret-color: {br} !important;
+  --text-selection: rgba({r}, {g}, {b}, 0.35) !important;
+  --tab-text-color-focused-active: {br} !important;
+  --tab-text-color-focused-active-current: #ffffff !important;
+  --nav-item-color-active: {br} !important;
+  --nav-item-background-active: rgba({r}, {g}, {b}, 0.22) !important;
+  --h1-color: {br} !important;
+  --h2-color: {br} !important;
+  --h3-color: {acc} !important;
+  --blockquote-border-color: {br} !important;
+  --link-color: {br} !important;
+  --link-external-color: {br} !important;
+  --tag-color: {br} !important;
+  --tag-background: rgba({r}, {g}, {b}, 0.20) !important;
+}}
+"""
+
+for obs_dir in Path.home().rglob(".obsidian"):
+    if obs_dir.is_dir() and ".local/share" not in str(obs_dir) and ".cache" not in str(obs_dir):
+        snip_dir = obs_dir / "snippets"
+        snip_dir.mkdir(parents=True, exist_ok=True)
+        (snip_dir / "fedora-dynamic-theme.css").write_text(obs_css)
+        app_json = obs_dir / "appearance.json"
+        try:
+            cfg = json.loads(app_json.read_text()) if app_json.exists() else {}
+            cfg["theme"] = "obsidian"
+            cfg["cssTheme"] = obs_community
+            cfg["accentColor"] = br
+            snips = set(cfg.get("enabledCssSnippets", []))
+            snips.add("fedora-dynamic-theme")
+            cfg["enabledCssSnippets"] = list(snips)
+            app_json.write_text(json.dumps(cfg, indent=2, ensure_ascii=False))
+        except Exception:
+            pass
+
 print(json.dumps({"id": tid, "name": t["name"], "accent": acc, "accentBright": br, "bg": bg, "wall": wall, "backdrop": backdrop, "avatar": avatar}, ensure_ascii=False))
