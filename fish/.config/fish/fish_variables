@@ -1,8 +1,8 @@
 # This file contains fish universal variable definitions.
 # VERSION: 3.0
-SETUVAR fish_color_autosuggestion:708090
-SETUVAR fish_color_command:a9b7c6
-SETUVAR fish_color_cwd:a9b7c6
-SETUVAR fish_color_host:708090
-SETUVAR fish_color_param:a9b7c6
-SETUVAR fish_color_user:a9b7c6
+SETUVAR fish_color_autosuggestion:c88a4b
+SETUVAR fish_color_command:ebcb8b
+SETUVAR fish_color_cwd:ebcb8b
+SETUVAR fish_color_host:c88a4b
+SETUVAR fish_color_param:ebcb8b
+SETUVAR fish_color_user:ebcb8b
