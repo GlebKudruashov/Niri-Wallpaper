@@ -98,7 +98,7 @@ eye_cfg = {
     "1_mecha_grey":      (3, "#8896a6", "#a9b7c6", "#708090", "#050608", "#eceff4"),
     "2_crimson_eclipse": (0, "#bf616a", "#e06c75", "#9e3b44", "#080305", "#ffd6da"),
     "3_arctic_frost":    (2, "#81a1c1", "#88c0d0", "#5e81ac", "#04070d", "#e5f4fa"),
-    "4_sand_king":       (5, "#c88a4b", "#ebcb8b", "#a36a32", "#0a0704", "#fff0d4"),
+    "4_sand_king":       (6, "#c88a4b", "#ebcb8b", "#a36a32", "#0a0704", "#fff0d4"),
     "5_emerald_woods":   (1, "#3d8b68", "#8fbcbb", "#2b6e50", "#040a07", "#d8f5e8"),
 }.get(tid, (3, "#8896a6", "#a9b7c6", "#708090", "#050608", "#eceff4"))
 

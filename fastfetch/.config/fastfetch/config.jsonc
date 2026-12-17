@@ -3,7 +3,7 @@
 
   "logo": {
     "type": "file-raw",
-    "source": "/home/glebkudr/Pictures/themes/4_sand_king/fastfetch.txt",
+    "source": "/home/glebkudr/Pictures/themes/5_emerald_woods/fastfetch.txt",
     "padding": {
       "top": 1,
       "right": 3
@@ -14,10 +14,10 @@
   "display": {
     "separator": " ➔ ",
     "color": {
-      "keys": "yellow",
-      "title": "light_yellow",
+      "keys": "green",
+      "title": "light_green",
       "output": "white",
-      "separator": "yellow"
+      "separator": "green"
     }
   },
   "modules": [
