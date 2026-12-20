@@ -41,6 +41,7 @@ ShellRoot {
         }
     }
     property int themeIndex: 0
+    property bool isLightTheme: themeIndex === 5 || themeBg.indexOf("f4f6f9") !== -1
     property string themeBg: "#f4161a22"
     property string themeAccent: "#708090"
     property string themeAccentBright: "#a9b7c6"
@@ -1277,7 +1278,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 12
-                    Text { text: "WI-FI СЕТИ"; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
+                    Text { text: "WI-FI СЕТИ"; color: (root.isLightTheme ? "#0f172a" : "#eceff4"); font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
                     Text {
                         text: "↻"
                         color: scanBtnM.containsMouse ? "#ffffff" : "#a9b7c6"
@@ -1379,7 +1380,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                             Text { text: model.inUse ? "✓" : "◈"; color: model.inUse ? root.themeAccentBright : "#8892b0"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 16 }
                             Text { text: model.ssid; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 14; font.bold: model.inUse; elide: Text.ElideRight; Layout.fillWidth: true }
                             Text { text: model.secure ? "•" : ""; font.pixelSize: 12 }
-                            Text { text: "◈" + " " + model.signal + "%"; color: root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 13; font.bold: true }
+                            Text { text: "◈" + " " + model.signal + "%"; color: "#ffffff"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 13; font.bold: true }
                         }
                     }
                 }
@@ -1436,7 +1437,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10
-                    Text { text: "ГРОМКОСТЬ"; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
+                    Text { text: "ГРОМКОСТЬ"; color: (root.isLightTheme ? "#0f172a" : "#eceff4"); font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
                     Text { text: root.volumeLevel + "%"; color: root.audioMuted ? root.themeAccent : root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15 }
                     Text {
                         text: "✕"; color: closeAudM.containsMouse ? "#ffffff" : "#a9b7c6"; font.pixelSize: 16
@@ -1453,7 +1454,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                         color: root.audioMuted ? root.themeAccent : Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.24))
                         border.color: root.themeAccent; border.width: 1
                         Behavior on color { ColorAnimation { duration: 180 } }
-                        Text { anchors.centerIn: parent; text: root.audioMuted ? "✕" : (root.volumeLevel < 50 ? "♪" : "♫"); color: root.audioMuted ? "#ffffff" : root.themeAccentBright; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 18 }
+                        Text { anchors.centerIn: parent; text: root.audioMuted ? "✕" : (root.volumeLevel < 50 ? "♪" : "♫"); color: root.audioMuted ? "#ffffff" : "#ffffff"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 18 }
                         MouseArea {
                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                             onClicked: {
@@ -1544,8 +1545,8 @@ spacing: 12
 RowLayout {
 Layout.fillWidth: true
 spacing: 10
-Text { text: "БАТАРЕЯ"; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
-Text { text: root.batPercent + "%"; color: root.batPercent <= 20 ? "#bf616a" : "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15 }
+Text { text: "БАТАРЕЯ"; color: (root.isLightTheme ? "#0f172a" : (root.isLightTheme ? "#0f172a" : (root.isLightTheme ? "#0f172a" : "#eceff4"))); font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
+Text { text: root.batPercent + "%"; color: root.batPercent <= 20 ? "#bf616a" : (root.isLightTheme ? "#0f172a" : (root.isLightTheme ? "#0f172a" : "#eceff4")); font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15 }
 Text {
 text: "✕"; color: closeBatM.containsMouse ? "#ffffff" : "#a9b7c6"; font.pixelSize: 16
 MouseArea { id: closeBatM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.batteryOpen = false }
@@ -1896,7 +1897,7 @@ Text { text: " " + root.batTimeLeft; color: root.themeAccentBright; font.fami
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10
-                    Text { text: "BLUETOOTH"; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
+                    Text { text: "BLUETOOTH"; color: (root.isLightTheme ? "#0f172a" : "#eceff4"); font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
 
                     // Тумблер питания Bluetooth (ВКЛ / ВЫКЛ)
                     Rectangle {
