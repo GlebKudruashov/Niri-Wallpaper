@@ -41,7 +41,7 @@ ShellRoot {
         }
     }
     property int themeIndex: 0
-    property bool isLightTheme: themeIndex === 5 || themeBg.indexOf("f4f6f9") !== -1
+    property bool isLightTheme: (themesData[themeIndex] && themesData[themeIndex].id === "6_nitrous") || themeBg.indexOf("f4f6f9") !== -1
     property string themeBg: "#f4161a22"
     property string themeAccent: "#708090"
     property string themeAccentBright: "#a9b7c6"
@@ -56,21 +56,12 @@ ShellRoot {
     property string backSrcB: "file:///home/glebkudr/Pictures/themes/1_mecha_grey/backdrop.jpg" 
 
     property var themesData: [
-        { id: "1_mecha_grey", name: "Mecha Grey", sub: "Индустриальная сталь", accent: "#708090", bright: "#a9b7c6", wall: "file:///home/glebkudr/Pictures/themes/1_mecha_grey/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/1_mecha_grey/avatar.jpg" },
+        { id: "1_mecha_grey", name: "Mecha Grey", sub: "Индустриальная сталь", accent: "#64748b", bright: "#94a3b8", wall: "file:///home/glebkudr/Pictures/themes/1_mecha_grey/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/1_mecha_grey/avatar.jpg" },
         { id: "2_crimson_eclipse", name: "Crimson Eclipse", sub: "Багровое затмение", accent: "#bf616a", bright: "#e06c75", wall: "file:///home/glebkudr/Pictures/themes/2_crimson_eclipse/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/2_crimson_eclipse/avatar.gif" },
         { id: "3_arctic_frost", name: "Arctic Frost", sub: "Ледяной минимализм", accent: "#81a1c1", bright: "#88c0d0", wall: "file:///home/glebkudr/Pictures/themes/3_arctic_frost/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/3_arctic_frost/avatar.jpg" },
         { id: "4_sand_king", name: "Sand King", sub: "Песчаная буря", accent: "#c88a4b", bright: "#ebcb8b", wall: "file:///home/glebkudr/Pictures/themes/4_sand_king/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/4_sand_king/avatar.jpg" },
         { id: "5_emerald_woods", name: "Emerald Woods", sub: "Ночной хвойный лес", accent: "#3d8b68", bright: "#8fbcbb", wall: "file:///home/glebkudr/Pictures/themes/5_emerald_woods/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/5_emerald_woods/avatar.jpg" },
-        {
-            id: "6_nitrous",
-            name: "NITROUS",
-            subtitle: "Белый минимализм",
-            accent: "#64748b",
-            accentBright: "#0f172a",
-            bg: "#f4f6f9",
-            wall: "file:///home/glebkudr/Pictures/themes/6_nitrous/wall.jpg",
-            avatar: "file:///home/glebkudr/Pictures/themes/6_nitrous/avatar.jpg"
-        }
+        { id: "6_nitrous", name: "NITROUS", sub: "Белый минимализм", bg: "#ffffff", accent: "#cbd5e1", bright: "#ffffff", wall: "file:///home/glebkudr/Pictures/themes/6_nitrous/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/6_nitrous/avatar.jpg" }
     ]
 
     Process {
@@ -2383,7 +2374,9 @@ Text { text: " " + root.batTimeLeft; color: root.themeAccentBright; font.fami
                             property var itemData: root.themesData[index]
                             // Кольцевое смещение относительно активной карточки (-2, -1, 0, +1, +2)
                             property int rawDiff: index - root.themeIndex
-                            property int relPos: rawDiff > 2 ? rawDiff - 5 : (rawDiff < -2 ? rawDiff + 5 : rawDiff)
+                            property int count: root.themesData.length
+                            property int relPos: ((index - root.themeIndex + count + 2) % count) - 2
+                            visible: relPos <= 2
                             property bool isCenter: relPos === 0
 
                             width: 240
@@ -2463,14 +2456,14 @@ Text { text: " " + root.batTimeLeft; color: root.themeAccentBright; font.fami
                                         spacing: 2
                                         Text {
                                             text: itemData.name
-                                            color: "#eceff4"
+                                            color: itemData.bright
                                             font.family: "JetBrainsMono Nerd Font"
                                             font.bold: true
                                             font.pixelSize: 13
                                         }
                                         Text {
                                             text: itemData.sub
-                                            color: root.themeAccentBright
+                                            color: itemData.bright
                                             font.family: "JetBrainsMono Nerd Font"
                                             font.pixelSize: 10
                                             elide: Text.ElideRight
