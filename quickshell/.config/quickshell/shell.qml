@@ -59,7 +59,17 @@ ShellRoot {
         { id: "2_crimson_eclipse", name: "Crimson Eclipse", sub: "Багровое затмение", accent: "#bf616a", bright: "#e06c75", wall: "file:///home/glebkudr/Pictures/themes/2_crimson_eclipse/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/2_crimson_eclipse/avatar.gif" },
         { id: "3_arctic_frost", name: "Arctic Frost", sub: "Ледяной минимализм", accent: "#81a1c1", bright: "#88c0d0", wall: "file:///home/glebkudr/Pictures/themes/3_arctic_frost/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/3_arctic_frost/avatar.jpg" },
         { id: "4_sand_king", name: "Sand King", sub: "Песчаная буря", accent: "#c88a4b", bright: "#ebcb8b", wall: "file:///home/glebkudr/Pictures/themes/4_sand_king/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/4_sand_king/avatar.jpg" },
-        { id: "5_emerald_woods", name: "Emerald Woods", sub: "Ночной хвойный лес", accent: "#3d8b68", bright: "#8fbcbb", wall: "file:///home/glebkudr/Pictures/themes/5_emerald_woods/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/5_emerald_woods/avatar.jpg" }
+        { id: "5_emerald_woods", name: "Emerald Woods", sub: "Ночной хвойный лес", accent: "#3d8b68", bright: "#8fbcbb", wall: "file:///home/glebkudr/Pictures/themes/5_emerald_woods/wall.jpg", avatar: "file:///home/glebkudr/Pictures/themes/5_emerald_woods/avatar.jpg" },
+        {
+            id: "6_nitrous",
+            name: "NITROUS",
+            subtitle: "Белый минимализм",
+            accent: "#64748b",
+            accentBright: "#0f172a",
+            bg: "#f4f6f9",
+            wall: "file:///home/glebkudr/Pictures/themes/6_nitrous/wall.jpg",
+            avatar: "file:///home/glebkudr/Pictures/themes/6_nitrous/avatar.gif"
+        }
     ]
 
     Process {

@@ -6,7 +6,8 @@ THEMES = {
     "2_crimson_eclipse": {"name": "Crimson Eclipse", "accent": "#bf616a", "accent_bright": "#e06c75", "bg": "#150d10", "ff_key": "red", "ff_title": "light_red", "ff_sep": "red"},
     "3_arctic_frost": {"name": "Arctic Frost", "accent": "#81a1c1", "accent_bright": "#88c0d0", "bg": "#151b24", "ff_key": "cyan", "ff_title": "light_cyan", "ff_sep": "cyan"},
     "4_sand_king": {"name": "Sand King", "accent": "#c88a4b", "accent_bright": "#ebcb8b", "bg": "#1e1812", "ff_key": "yellow", "ff_title": "light_yellow", "ff_sep": "yellow"},
-    "5_emerald_woods": {"name": "Emerald Woods", "accent": "#3d8b68", "accent_bright": "#8fbcbb", "bg": "#121c18", "ff_key": "green", "ff_title": "light_green", "ff_sep": "green"}
+    "5_emerald_woods": {"name": "Emerald Woods", "accent": "#3d8b68", "accent_bright": "#8fbcbb", "bg": "#121c18", "ff_key": "green", "ff_title": "light_green", "ff_sep": "green"},
+    "6_nitrous": {"name": "NITROUS", "accent": "#64748b", "accent_bright": "#0f172a", "bg": "#f4f6f9", "ff_key": "blue", "ff_title": "black", "ff_sep": "bright_black"}
 }
 
 def find_media(folder: Path, stem: str) -> str:
@@ -62,7 +63,7 @@ if wlogout_icons.exists():
 ala_cfg = Path.home() / ".config/alacritty/alacritty.toml"
 if ala_cfg.exists():
     ac = ala_cfg.read_text()
-    fg = "#f4d6d9" if tid == "2_crimson_eclipse" else "#eceff4"
+    fg = "#1e293b" if tid == "6_nitrous" else ("#f4d6d9" if tid == "2_crimson_eclipse" else "#eceff4")
     ac = re.sub(r"(?m)^background\s*=\s*\"#[0-9a-fA-F]{6}\"", f"background = \"{bg}\"", ac)
     ac = re.sub(r"(?m)^foreground\s*=\s*\"#[0-9a-fA-F]{6}\"", f"foreground = \"{fg}\"", ac)
     ac = re.sub(r"(?m)^cursor\s*=\s*\"#[0-9a-fA-F]{6}\"", f"cursor = \"{br}\"", ac)
@@ -100,6 +101,7 @@ eye_cfg = {
     "3_arctic_frost":    (2, "#81a1c1", "#88c0d0", "#5e81ac", "#04070d", "#e5f4fa"),
     "4_sand_king":       (6, "#c88a4b", "#ebcb8b", "#a36a32", "#0a0704", "#fff0d4"),
     "5_emerald_woods":   (1, "#3d8b68", "#8fbcbb", "#2b6e50", "#040a07", "#d8f5e8"),
+    "6_nitrous":         (3, "#64748b", "#0f172a", "#94a3b8", "#f4f6f9", "#1e293b"),
 }.get(tid, (3, "#8896a6", "#a9b7c6", "#708090", "#050608", "#eceff4"))
 
 eye_dir = Path.home() / ".config/asciieye"
@@ -135,7 +137,26 @@ obs_theme_map = {
 }
 obs_community = obs_theme_map.get(tid, "Atom")
 
-obs_css = f"""body.theme-dark, .theme-dark {{
+if tid == "6_nitrous":
+    obs_css = f"""body.theme-light, .theme-light {{
+  --background-primary: #ffffff !important;
+  --background-primary-alt: #f4f6f9 !important;
+  --background-secondary: #eef2f6 !important;
+  --background-secondary-alt: #e2e8f0 !important;
+  --interactive-accent: #334155 !important;
+  --interactive-accent-hover: #0f172a !important;
+  --text-normal: #1e293b !important;
+  --text-muted: #475569 !important;
+  --text-accent: #0284c7 !important;
+  --caret-color: #0f172a !important;
+  --text-selection: rgba(148, 163, 184, 0.35) !important;
+  --h1-color: #0f172a !important;
+  --h2-color: #1e293b !important;
+  --h3-color: #334155 !important;
+}}
+"""
+else:
+    obs_css = f"""body.theme-dark, .theme-dark {{
   --background-primary: {bg} !important;
   --background-primary-alt: {bg} !important;
   --background-secondary: {bg} !important;
@@ -169,7 +190,7 @@ for obs_dir in Path.home().rglob(".obsidian"):
         app_json = obs_dir / "appearance.json"
         try:
             cfg = json.loads(app_json.read_text()) if app_json.exists() else {}
-            cfg["theme"] = "obsidian"
+            cfg["theme"] = "moonstone" if tid == "6_nitrous" else "obsidian"
             cfg["cssTheme"] = obs_community
             cfg["accentColor"] = br
             snips = set(cfg.get("enabledCssSnippets", []))
