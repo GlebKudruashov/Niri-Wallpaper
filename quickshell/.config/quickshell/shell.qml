@@ -1472,13 +1472,13 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                         Rectangle {
                             width: volSlider.width * Math.min(1.0, root.volumeLevel / 100.0)
                             height: parent.height; radius: 5
-                            color: root.audioMuted ? Qt.darker(root.themeAccent, 1.45) : root.themeAccentBright
+                            color: root.isLightTheme ? "#ffffff" : root.themeAccentBright; border.color: root.isLightTheme ? "#0f172a" : "transparent"; border.width: root.isLightTheme ? 1 : 0
                             Behavior on width { NumberAnimation { duration: 80; easing.type: Easing.OutQuad } }
                         }
                         Rectangle {
                             x: Math.max(0, Math.min(volSlider.width - width, volSlider.width * (root.volumeLevel / 100.0) - width / 2))
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 18; height: 18; radius: 9; color: root.themeAccentBright
+                            color: root.isLightTheme ? "#ffffff" : root.themeAccentBright; border.color: root.isLightTheme ? "#0f172a" : "transparent"; border.width: root.isLightTheme ? 1 : 0
                         }
 
                         MouseArea {
@@ -1561,7 +1561,7 @@ height: 12; radius: 6; color: Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAcce
 Rectangle {
 width: parent.width * Math.min(1.0, Math.max(0.05, root.batPercent / 100.0))
 height: parent.height; radius: 6
-color: root.batStatus === "Заряжается" ? "#a3be8c" : (root.batPercent <= 20 ? "#ff5555" : root.themeAccentBright)
+                        color: root.isLightTheme ? "#ffffff" : root.themeAccentBright; border.color: root.isLightTheme ? "#0f172a" : "transparent"; border.width: root.isLightTheme ? 1 : 0
 Behavior on width { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
 }
 }
@@ -1659,7 +1659,7 @@ Text { text: " " + root.batTimeLeft; color: root.themeAccentBright; font.fami
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         text: root.calHeaderTitle
-                        color: "#eceff4"
+                        color: (root.isLightTheme ? "#0f172a" : "#eceff4")
                         font.family: "JetBrainsMono Nerd Font"
                         font.bold: true
                         font.pixelSize: 16
@@ -1676,7 +1676,7 @@ Text { text: " " + root.batTimeLeft; color: root.themeAccentBright; font.fami
                     Rectangle {
                         width: 34; height: 34; radius: 10
                         color: nextMonM.containsMouse ? "#28303d" : "#1e232d"
-                        Text { anchors.centerIn: parent; text: "▶"; color: "#eceff4"; font.pixelSize: 13 }
+                        Text { anchors.centerIn: parent; text: "▶"; color: "#ffffff"; font.pixelSize: 13 }
                         MouseArea {
                             id: nextMonM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: {
@@ -1699,7 +1699,7 @@ Text { text: " " + root.batTimeLeft; color: root.themeAccentBright; font.fami
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             text: modelData
-                            color: index >= 5 ? "#a9b7c6" : "#8892b0"
+                            color: index >= 5 ? (root.isLightTheme ? "#0f172a" : "#a9b7c6") : "#8892b0"
                             font.family: "JetBrainsMono Nerd Font"
                             font.bold: true
                             font.pixelSize: 12
@@ -1721,8 +1721,8 @@ Text { text: " " + root.batTimeLeft; color: root.themeAccentBright; font.fami
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             radius: 10
-                            color: modelData.isToday ? "#eceff4" : (isSelected ? "#323b4b" : (modelData.day !== "" && dayM.containsMouse ? "#28303d" : (modelData.day !== "" ? "#1e232d" : "transparent")))
-                            border.color: isSelected && !modelData.isToday ? "#eceff4" : (modelData.hasNote && !modelData.isToday ? "#708090" : "transparent")
+                            color: modelData.isToday ? "#ffffff" : (isSelected ? "#323b4b" : (modelData.day !== "" && dayM.containsMouse ? "#28303d" : (modelData.day !== "" ? "#1e232d" : "transparent")))
+                            border.color: isSelected && !modelData.isToday ? "#ffffff" : (modelData.hasNote && !modelData.isToday ? "#708090" : "transparent")
                             border.width: 1
                             Behavior on color { ColorAnimation { duration: 150 } }
 
@@ -1748,7 +1748,7 @@ Text { text: " " + root.batTimeLeft; color: root.themeAccentBright; font.fami
                                 anchors.centerIn: parent
                                 anchors.verticalCenterOffset: modelData.hasNote ? -3 : 0
                                 text: modelData.day
-                                color: modelData.isToday ? "#14171d" : (modelData.isWeekend ? "#a9b7c6" : "#eceff4")
+                                color: modelData.isToday ? "#14171d" : (modelData.isWeekend ? "#cbd5e1" : "#ffffff")
                                 font.family: "JetBrainsMono Nerd Font"
                                 font.bold: modelData.isToday || modelData.hasNote
                                 font.pixelSize: 14
@@ -1761,7 +1761,7 @@ Text { text: " " + root.batTimeLeft; color: root.themeAccentBright; font.fami
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: 5
                                 width: 5; height: 5; radius: 2.5
-                                color: modelData.isToday ? "#14171d" : "#eceff4"
+                                color: modelData.isToday ? "#14171d" : "#ffffff"
                             }
                         }
                     }
@@ -1784,9 +1784,9 @@ Text { text: " " + root.batTimeLeft; color: root.themeAccentBright; font.fami
 
                         RowLayout {
                             Layout.fillWidth: true
-                            Text { text: "📌 " + root.selectedDateLabel; color: "#eceff4"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 12; Layout.fillWidth: true }
+                            Text { text: "📌 " + root.selectedDateLabel; color: "#ffffff"; font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 12; Layout.fillWidth: true }
                             Text {
-                                text: "✕"; color: root.themeAccentBright; font.pixelSize: 13
+                                text: "✕"; color: "#ffffff"; font.pixelSize: 13
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.selectedDateKey = "" }
                             }
                         }
@@ -1908,7 +1908,7 @@ Text { text: " " + root.batTimeLeft; color: root.themeAccentBright; font.fami
                         Text {
                             anchors.centerIn: parent
                             text: root.btPowered ? "ВКЛ" : "ВЫКЛ"
-                            color: root.btPowered ? "#14171d" : "#8892b0"
+                            color: root.btPowered ? (root.isLightTheme ? "#ffffff" : "#14171d") : "#8892b0"
                             font.family: "JetBrainsMono Nerd Font"; font.bold: true; font.pixelSize: 11
                         }
                         MouseArea {
