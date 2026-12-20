@@ -2,8 +2,8 @@
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
 
   "logo": {
-    "type": "command-raw",
-    "source": "/home/glebkudr/.cargo/bin/pokeget machamp --hide-name",
+    "type": "file-raw",
+    "source": "/home/glebkudr/Pictures/themes/6_nitrous/fastfetch.txt",
     "padding": {
       "top": 1,
       "right": 3

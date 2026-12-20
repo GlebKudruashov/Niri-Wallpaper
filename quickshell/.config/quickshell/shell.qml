@@ -68,7 +68,7 @@ ShellRoot {
             accentBright: "#0f172a",
             bg: "#f4f6f9",
             wall: "file:///home/glebkudr/Pictures/themes/6_nitrous/wall.jpg",
-            avatar: "file:///home/glebkudr/Pictures/themes/6_nitrous/avatar.gif"
+            avatar: "file:///home/glebkudr/Pictures/themes/6_nitrous/avatar.jpg"
         }
     ]
 
@@ -814,7 +814,7 @@ if (m) root.volumeLevel = Math.round(parseFloat(m[1]) * 100)
                         color: Qt.tint("#18151a", Qt.rgba(Qt.color(root.themeAccent).r, Qt.color(root.themeAccent).g, Qt.color(root.themeAccent).b, 0.25))
                         border.color: root.unlocking ? "#ffffff" : (root.authError ? "#bf616a" : "#708090")
                         border.width: root.unlocking ? 3 : 2
-                        AnimatedImage { anchors.fill: parent; source: root.themeAvatar; playing: true; paused: false }
+                        Image { anchors.fill: parent; source: root.themeAvatar; fillMode: Image.PreserveAspectCrop; visible: !root.themeAvatar.endsWith(".gif") } AnimatedImage { anchors.fill: parent; source: root.themeAvatar; fillMode: Image.PreserveAspectCrop; playing: true; paused: false; visible: root.themeAvatar.endsWith(".gif") }
                     }
                 }
 
