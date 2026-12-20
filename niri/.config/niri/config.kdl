@@ -211,6 +211,8 @@ binds {
     // Mod-Shift-/, which is usually the same as Mod-?,
     // shows a list of important hotkeys.
     Mod+Shift+Slash { show-hotkey-overlay; }
+    Mod+F1 hotkey-overlay-title="Шпаргалка по хоткеям" { spawn-sh "~/.config/niri/hotkeys.sh"; }
+
 
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+T hotkey-overlay-title="Open a Terminal: alacritty" { spawn "alacritty"; }
@@ -455,7 +457,31 @@ binds {
     Mod+E hotkey-overlay-title="ASCII Eye" { spawn "env" "ASCIIEYE_CONFIG=/home/glebkudr/.config/asciieye/theme.ini" "/home/glebkudr/.cargo/bin/asciieye"; }
     Mod+Shift+W hotkey-overlay-title="Theme Carousel" { spawn "quickshell" "ipc" "call" "shell" "toggleThemeWheel"; }
     Mod+X hotkey-overlay-title="Power Menu: wlogout" { spawn "wlogout"; }
-    Mod+Shift+E { quit; }
+    Ctrl+Alt+Delete { quit; }
+
+    // --- Рабочие горячие клавиши (приложения, воркспейсы, скриншоты) ---
+    Mod+Return hotkey-overlay-title="Open a Terminal: alacritty" { spawn "alacritty"; }
+    Mod+Z hotkey-overlay-title="Browser: Zen" { spawn-sh "zen-browser"; }
+    Mod+N hotkey-overlay-title="Notes: Obsidian" { spawn-sh "flatpak run md.obsidian.Obsidian"; }
+    Mod+Y hotkey-overlay-title="Files: Thunar" { spawn "thunar"; }
+    Mod+Shift+D hotkey-overlay-title="Database: DBeaver" { spawn-sh "flatpak run io.dbeaver.DBeaverCommunity"; }
+
+    // Быстрый перенос колонки на рабочий стол (в дополнение к Mod+Ctrl+1..9)
+    Mod+Shift+1 { move-column-to-workspace 1; }
+    Mod+Shift+2 { move-column-to-workspace 2; }
+    Mod+Shift+3 { move-column-to-workspace 3; }
+    Mod+Shift+4 { move-column-to-workspace 4; }
+    Mod+Shift+5 { move-column-to-workspace 5; }
+    Mod+Shift+6 { move-column-to-workspace 6; }
+    Mod+Shift+7 { move-column-to-workspace 7; }
+    Mod+Shift+8 { move-column-to-workspace 8; }
+    Mod+Shift+9 { move-column-to-workspace 9; }
+
+    // Скриншоты (область, весь экран, активное окно) и пипетка цвета
+    Print { screenshot; }
+    Ctrl+Print { screenshot-screen; }
+    Alt+Print { screenshot-window; }
+    Mod+Shift+C hotkey-overlay-title="Pick Color" { spawn-sh "niri msg pick-color"; }
 }
 
 layer-rule {
